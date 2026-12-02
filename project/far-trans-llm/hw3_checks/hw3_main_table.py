@@ -114,6 +114,14 @@ def sign_test(wins, losses):
     return min(1.0, 2 * sum(math.comb(n, i) for i in range(k + 1)) / 2 ** n)
 
 
+def rel(path):
+    """Path relative to outputs/ (POSIX style), so saved results hold no local user paths."""
+    try:
+        return Path(path).resolve().relative_to(OUTPUTS.resolve()).as_posix()
+    except ValueError:
+        return Path(path).name
+
+
 def f4(x):
     return 'n/a' if x is None else f'{x:.4f}'
 
@@ -322,7 +330,7 @@ def main():
 
     out = {'note': 'Read-only re-evaluation of saved runs; development results on the HW2 teaching '
                    'setup, not official benchmark scores.',
-           'python_hash_seed': os.environ.get('PYTHONHASHSEED'), 'runs': {k: str(v['path']) for k, v in runs.items()},
+           'python_hash_seed': os.environ.get('PYTHONHASHSEED'), 'runs': {k: rel(v['path']) for k, v in runs.items()},
            'truth_check': truth_check, 'nonempty_users': nonempty_users,
            'recomputed_vs_metrics_json': recomputed, 'mismatches': mismatches,
            'protocol_check': protocol_check, 'local_data_sha256_equals_protocol': local_data == protocol['source_sha256'],
