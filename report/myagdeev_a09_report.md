@@ -3,9 +3,9 @@
 **Student:** Ruslan Myagdeev | **Team:** Miagdeev Ruslan, Alektorov Gleb, Kambetov David
 **Email:** rmmyagdeev@edu.hse.ru | **Date:** 2026-12-02
 **Assignment:** Test Your Project Idea (HW3, Week 9)
-**Repository:** https://github.com/dkambetov-svg/llm4rec-far-trans, branch `ruslan-myagdeev/hw3-ablation-failure-analysis` | **Inference commit:** `e65a8a1` (Kaggle runs) | **Analysis commits:** `164a470`, `8352b79`, `f363ee7` (+ the final report commit)
+**Repository:** https://github.com/dkambetov-svg/llm4rec-far-trans, branch `ruslan-myagdeev/hw3-ablation-failure-analysis` | **Inference commit:** `e65a8a1` (Kaggle runs) | **Analysis commits:** `164a470`, `8352b79`, `f363ee7`, `46dace6`; **evidence (saved outputs):** `6692095`; the report is committed on the same branch
 
-**Abstract** — I test whether labelling a customer's purchase history as long-term versus short-term helps an LLM rank financial assets. Qwen3-1.7B reranks, zero-shot, 50 fixed content-based (CBF) candidates for 100 FAR-Trans development users. I compare a mixed prompt, a split prompt and a 90-day-window ablation, and add a failure analysis and a post-hoc repair check. On these users the split prompt changed nDCG@10 from 0.0201 to 0.0231 relative to the mixed prompt, a difference caused by one user (sign test p = 1.0000). The main obstacle is not prompt structure but all-or-nothing validation: 22–33 of 100 responses fall back, often because the model copies non-candidate assets from the user's own history.
+**Abstract** — I test whether labelling a customer's purchase history as long-term versus short-term helps an LLM rank financial assets. Qwen3-1.7B reranks, zero-shot, 50 fixed content-based (CBF) candidates for 100 FAR-Trans development users, comparing a mixed prompt, a split prompt and a 90-day-window ablation, plus a failure analysis and a post-hoc repair check. On these users the split prompt changed nDCG@10 from 0.0201 to 0.0231 relative to the mixed prompt, a difference caused by one user (sign test p = 1.0000). In this development sample, the main obstacle is not prompt structure but all-or-nothing validation: 22–33 of 100 responses fall back, often because the model copies non-candidate assets from the user's own history.
 
 **Index Terms** — LLM reranking, financial asset recommendation, FAR-Trans, failure analysis, nDCG
 
@@ -45,7 +45,7 @@ FAR-Trans [1] is the investment dataset of customers, transactions and assets; I
 
 **Matched control.** `candidate_order_first10`, the first ten CBF candidates in their initial order, is what every fallback returns; candidates and their order are fixed across runs.
 
-**Provenance.** All LLM outputs analysed here come from the full-cohort Qwen3-1.7B inference runs that I executed on Kaggle for this project at commit `e65a8a1`; raw responses, manifests and hashes are saved. HW3 re-evaluates them independently and adds the ablation analysis, failure analysis and repair sensitivity; it runs no new inference.
+**Provenance.** All LLM outputs analysed here come from the full-cohort Qwen3-1.7B inference runs that I executed on Kaggle for this project at commit `e65a8a1`; raw responses, manifests and hashes are saved. HW3 re-evaluates them independently and adds the ablation analysis, failure analysis and repair sensitivity.
 
 **Configuration** (`runtime` in M/S/W2 `run_manifest.json`, printed by `hw3_main_table.py`): `Qwen/Qwen3-1.7B` at revision `70d244cc86ccca08cf5af4e1e306ecf908b1ad5e` (resolved = requested); torch 2.11.0+cu130, transformers 4.57.6; device cuda, `torch.bfloat16`; `do_sample` false, `thinking` false; `PYTHONHASHSEED` "0"; `--on-invalid fallback`. GPU: Kaggle Tesla T4 (my notebook output, as in A08; the manifest records only "cuda"). **Runtime scope:** generation time is the sum of `response.seconds` over the 95 new calls per run (5 cache hits reuse identical prompts); model load and preparation time are not recorded. The HW3 scripts run on my local CPU (Python 3.10.4) and only read saved files.
 
@@ -171,7 +171,7 @@ I proposed the controlled split design and the HW3 analysis plan (independent re
 ## 6 AI Usage Disclosure
 
 - **Tools.** Claude Code (Claude Opus 5.5) as the coding agent in this session: the three analysis scripts, running them, and the report draft. GPU inference was executed by me on Kaggle for this project at commit `e65a8a1`.
-- **How AI was used:** code generation, data analysis, checking code paths (shuffle, fallback, cache), drafting text.
+- **How AI was used:** code generation, data analysis, checking code paths (validation, fallback, cache), drafting text.
 - **Verified personally:** the two hand nDCG values for 5087D2 and the Popularity means (§4.3); the raw response of 5087D2; I read every script output before accepting a conclusion and recorded my hypotheses before each analysis.
 - **Trusted without verification:** the per-ISIN categorisation (candidate / history / not in dataset), the coverage and oracle computations, the token and length groupings of the ablation, and the repair code beyond user 5087D2 — I did not recompute these by hand.
 - **Session log:** `myagdeev_a09_session.json`.
