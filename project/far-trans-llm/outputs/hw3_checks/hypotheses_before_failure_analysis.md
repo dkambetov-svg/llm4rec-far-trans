@@ -1,0 +1,6 @@
+Recorded verbatim on 2026-12-02, before hw3_failure_analysis.py was run (author: Ruslan Myagdeev).
+
+1. The LLM is used only as a Ranker: it reorders 50 fixed CBF candidates and cannot add assets. So it can never recover a future purchase that is not among the 50 candidates, while Popularity and Latest buy are not limited this way. I expect that for several of the 11 users the truth is not in the candidate list at all. That would explain why no LLM variant beats Latest buy.
+2. Most invalid outputs are "ISIN outside candidate set". My guess: the model copies assets from the user's own history block in the prompt even when they are not candidates. If so, this is a candidate-coverage problem, not only a formatting problem.
+3. Ablation (one component changed: the short-term block, last 15 Buy events → 90-day window; everything else fixed). My hypothesis written before the HW8 window run: a window reflects short-term interest better, but longer prompts for active users may increase invalid outputs. I want to check this per user.
+4. If invalid outputs are repaired (drop non-candidates and duplicates, pad with the candidate order), I expect the split-vs-mixed difference to stay within one or two users, i.e. still no evidence that separation helps.
