@@ -39,9 +39,11 @@ class FakeGenerator:
     def __init__(self, response):
         self.response = response
         self.prompts = []
+        self.max_new_tokens = []
 
     def generate(self, prompt, max_new_tokens):
         self.prompts.append(prompt)
+        self.max_new_tokens.append(max_new_tokens)
         return {'text': self.response, 'input_tokens': 1, 'output_tokens': 1, 'seconds': 0}
 
 
@@ -514,6 +516,196 @@ class HistoryFormatTests(unittest.TestCase):
         self.assertEqual(short['buy_events_oldest_to_newest'],
                          [{'date': '2021-05-30', 'ISIN': IDS[1]}])
         self.assertEqual(short['most_recent_buy'], {'date': '2021-05-30', 'ISIN': IDS[1]})
+
+
+# Fixed pre-neutral fixture, measured before editing ranker.py from adoption
+# commit 94008c1 (the exact Ruslan source). Do not regenerate from the new code.
+LABEL_HISTORY = {IDS[0]: 2, IDS[1]: 1}
+LABEL_EVENTS = [('2021-01-01', IDS[0], 'Buy'), ('2021-05-01', IDS[0], 'Buy'),
+                ('2021-05-20', IDS[1], 'Buy')]
+LABEL_GOLDENS = {
+    'mixed': (4542, '3b2c301d33061d74413f9e0eceb9724290cfe53e565aa707dfb9b1be40a9e88b'),
+    'split': (4779, 'ebd4914173ab46318c66f114385e5ba9d1f8d9b21c6839328acd4060500bde8a'),
+}
+
+
+class SplitLabelTests(unittest.TestCase):
+    """Toy CPU contracts only: no model inference or recommendation-quality claims."""
+
+    def setUp(self):
+        self.assets, self.context = fixture()
+
+    def prompt(self, **kwargs):
+        return ranker.build_prompt(self.context, self.assets, LABEL_HISTORY, LABEL_EVENTS,
+                                   **kwargs)
+
+    def args(self, directory, **kwargs):
+        # Leave split_labels absent unless explicitly requested: old callers must work.
+        args = ExecutionTests().args(directory, **kwargs)
+        if 'split_labels' in kwargs:
+            args.split_labels = kwargs['split_labels']
+        return args
+
+    def test_default_and_explicit_semantic_match_prechange_prompt_bytes(self):
+        for history_format, (length, digest) in LABEL_GOLDENS.items():
+            for labels in ({}, {'split_labels': 'semantic'}):
+                with self.subTest(history_format=history_format, labels=labels):
+                    prompt = self.prompt(history_format=history_format, **labels)
+                    self.assertEqual(len(prompt), length)
+                    self.assertEqual(hashlib.sha256(prompt.encode('utf-8')).hexdigest(), digest)
+
+    def test_neutral_renaming_restores_exact_canonical_json_bytes(self):
+        repeated = [(f'2021-05-{day:02}', IDS[day % 3], 'Buy') for day in range(1, 21)]
+        cases = [({}, (), {}), (LABEL_HISTORY, LABEL_EVENTS, {}),
+                 (LABEL_HISTORY, LABEL_EVENTS, {'history_events': 2, 'shuffle_seed': 42}),
+                 ({IDS[0]: 7, IDS[1]: 7, IDS[2]: 6}, repeated, {})]
+        # Include non-ASCII passive data to exercise ensure_ascii=False, not just dict equality.
+        self.assets[IDS[0]]['assetName'] = '資產 café'
+        for history, events, kwargs in cases:
+            with self.subTest(history=history, kwargs=kwargs):
+                semantic = ranker.build_prompt(self.context, self.assets, history, events,
+                                               history_format='split', **kwargs)
+                neutral = ranker.build_prompt(self.context, self.assets, history, events,
+                                              history_format='split', split_labels='neutral',
+                                              **kwargs)
+                semantic_head, semantic_json = semantic.split('\n', 1)
+                neutral_head, neutral_json = neutral.split('\n', 1)
+                payload = json.loads(neutral_json)
+                self.assertIn('block_a', payload)
+                self.assertIn('block_b', payload)
+                self.assertNotIn('long_term_preferences', payload)
+                self.assertNotIn('short_term_interest', payload)
+                payload['long_term_preferences'] = payload.pop('block_a')
+                payload['short_term_interest'] = payload.pop('block_b')
+                restored = json.dumps(payload, ensure_ascii=False, sort_keys=True)
+                self.assertEqual(restored.encode('utf-8'), semantic_json.encode('utf-8'))
+                neutral_instruction = ranker.SPLIT_LAST_K_INSTRUCTION.replace(
+                    'long_term_preferences', 'block_a').replace('short_term_interest', 'block_b')
+                self.assertEqual(semantic_head.count(ranker.SPLIT_LAST_K_INSTRUCTION), 1)
+                self.assertEqual(neutral_head.count(neutral_instruction), 1)
+                self.assertEqual(neutral_head, semantic_head.replace(
+                    ranker.SPLIT_LAST_K_INSTRUCTION, neutral_instruction))
+                direct = ranker.prompt_payload(self.context, self.assets, history, events,
+                                               history_format='split', split_labels='neutral',
+                                               **kwargs)
+                self.assertEqual(json.dumps(direct, ensure_ascii=False, sort_keys=True), neutral_json)
+
+    def test_neutral_fixture_prompt_contains_no_semantic_labels(self):
+        prompt = self.prompt(history_format='split', split_labels='neutral').lower()
+        for word in ('long_term', 'short_term', 'long-term', 'short-term', 'preference', 'interest'):
+            with self.subTest(word=word):
+                self.assertNotIn(word, prompt)
+        self.assertIn('block_a', prompt)
+        self.assertIn('block_b', prompt)
+
+    def test_mixed_neutral_flag_is_ignored_byte_for_byte(self):
+        length, digest = LABEL_GOLDENS['mixed']
+        for mode in ('last_k', 'window'):
+            with self.subTest(mode=mode):
+                prompt = self.prompt(history_format='mixed', short_term_mode=mode,
+                                     split_labels='neutral')
+                self.assertEqual(len(prompt), length)
+                self.assertEqual(hashlib.sha256(prompt.encode('utf-8')).hexdigest(), digest)
+                self.assertEqual(ranker.method_name('mixed', mode, 'neutral'), 'llmrank')
+                self.assertEqual(ranker.history_instruction('mixed', mode, 90, 'neutral'),
+                                 ranker.MIXED_HISTORY_INSTRUCTION)
+
+    def test_neutral_run_method_metadata_fallback_and_token_budget(self):
+        bundle = ExecutionTests().bundle()
+        for response, invalid in ((json.dumps(list(reversed(IDS[:10]))), False), ('bad JSON', True)):
+            with self.subTest(invalid=invalid), tempfile.TemporaryDirectory() as directory, \
+                    patch.object(ranker.data_adapter, 'save_results') as save:
+                fake = FakeGenerator(response)
+                args = self.args(directory, history_format='split', split_labels='neutral',
+                                 on_invalid='fallback')
+                metadata = ranker.run(args, bundle, fake)
+                self.assertEqual(save.call_args.args[4], 'llmrank_split_neutral')
+                self.assertEqual(ranker.method_name('split', 'last_k', 'neutral'),
+                                 'llmrank_split_neutral')
+                self.assertEqual(metadata['split_labels'], 'neutral')
+                self.assertEqual(metadata['history_format'], 'split')
+                self.assertEqual(metadata['short_term_mode'], 'last_k')
+                self.assertEqual(metadata['history_events'], 15)
+                self.assertNotIn('short_window_days', metadata)
+                self.assertEqual(save.call_args.args[5], metadata)
+                self.assertEqual(metadata['raw_invalid_count'], 2 if invalid else 0)
+                self.assertEqual(fake.max_new_tokens, [512, 512])
+                expected = IDS[:10] if invalid else list(reversed(IDS[:10]))
+                for prediction in save.call_args.args[2].values():
+                    self.assertEqual(set(prediction), {'llmrank_split_neutral', 'candidate_order_first10'})
+                    self.assertEqual(prediction['llmrank_split_neutral'], expected)
+                    self.assertEqual(prediction['candidate_order_first10'], IDS[:10])
+                records = [json.loads(line) for line in
+                           (Path(directory) / 'final_responses.jsonl').read_text().splitlines()]
+                self.assertEqual([r['fallback'] for r in records], [invalid, invalid])
+                self.assertEqual(len(save.call_args.args[3]), 2 if invalid else 0)
+
+    def test_semantic_legacy_args_and_mixed_neutral_metadata_unchanged(self):
+        bundle = ExecutionTests().bundle()
+        for history_format in ('mixed', 'split'):
+            outputs = []
+            label_options = ({}, {'split_labels': 'semantic'})
+            if history_format == 'mixed':
+                label_options += ({'split_labels': 'neutral'},)
+            for labels in label_options:
+                with tempfile.TemporaryDirectory() as directory, \
+                        patch.object(ranker.data_adapter, 'save_results') as save:
+                    fake = FakeGenerator(json.dumps(IDS[:10]))
+                    metadata = ranker.run(self.args(directory, history_format=history_format,
+                                                   **labels), bundle, fake)
+                    self.assertNotIn('split_labels', metadata)
+                    self.assertEqual(save.call_args.args[4],
+                                     'llmrank' if history_format == 'mixed' else 'llmrank_split')
+                    outputs.append((metadata, save.call_args.args[2], fake.prompts))
+            for output in outputs[1:]:
+                self.assertEqual(output, outputs[0])
+
+    def test_neutral_prepare_only_metadata(self):
+        with tempfile.TemporaryDirectory() as directory:
+            fake = FakeGenerator('unused')
+            ranker.run(self.args(directory, history_format='split', split_labels='neutral',
+                                 prepare_only=True), ExecutionTests().bundle(), fake)
+            records = [json.loads(line) for line in
+                       (Path(directory) / 'ranker_prompts.jsonl').read_text().splitlines()]
+        self.assertEqual(fake.prompts, [])
+        for record in records:
+            self.assertEqual(record['split_labels'], 'neutral')
+            self.assertEqual(record['history_format'], 'split')
+            self.assertEqual(record['short_term_mode'], 'last_k')
+
+    def test_split_labels_cli_default_and_choices_reach_run(self):
+        with patch.dict(os.environ, {'PYTHONHASHSEED': '0'}), \
+                patch.object(ranker.data_adapter, 'load') as load, \
+                patch.object(ranker, 'run') as run:
+            for labels in (None, 'semantic', 'neutral'):
+                with self.subTest(labels=labels):
+                    argv = ExecutionTests.MAIN_ARGV + ['--history-format', 'split']
+                    if labels is not None:
+                        argv += ['--split-labels', labels]
+                    ranker.main(argv)
+                    self.assertEqual(run.call_args.args[0].split_labels, labels or 'semantic')
+                    self.assertIs(run.call_args.args[1], load.return_value)
+            with self.assertRaises(SystemExit) as raised, contextlib.redirect_stderr(io.StringIO()):
+                ranker.main(ExecutionTests.MAIN_ARGV + ['--split-labels', 'other'])
+            self.assertEqual(raised.exception.code, 2)
+
+    def test_neutral_window_rejected_without_generator_calls(self):
+        kwargs = {'history_format': 'split', 'short_term_mode': 'window', 'split_labels': 'neutral'}
+        with self.assertRaises(ValueError):
+            self.prompt(**kwargs)
+        with self.assertRaises(ValueError):
+            ranker.prompt_payload(self.context, self.assets, LABEL_HISTORY, LABEL_EVENTS, **kwargs)
+        with self.assertRaises(ValueError):
+            ranker.method_name('split', 'window', 'neutral')
+        with self.assertRaises(ValueError):
+            ranker.history_instruction('split', 'window', 90, 'neutral')
+        with tempfile.TemporaryDirectory() as directory, \
+                patch.object(ranker.data_adapter, 'save_results') as save:
+            fake = FakeGenerator('unused')
+            with self.assertRaises(ValueError):
+                ranker.run(self.args(directory, **kwargs), ExecutionTests().bundle(), fake)
+            self.assertEqual(fake.prompts, [])
+            save.assert_not_called()
 
 
 def load_starter_test_module():

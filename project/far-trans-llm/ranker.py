@@ -15,6 +15,7 @@ ASSET_FIELDS = ('assetName', 'assetCategory', 'assetSubCategory', 'sector',
                 'industry', 'marketID', 'timestamp')
 HISTORY_FORMATS = ('mixed', 'split')
 SHORT_TERM_MODES = ('last_k', 'window')
+SPLIT_LABELS = ('semantic', 'neutral')
 METHOD_NAMES = {('mixed', None): 'llmrank', ('split', 'last_k'): 'llmrank_split',
                 ('split', 'window'): 'llmrank_split_window'}
 MIXED_CHRONOLOGY_NOTE = ('Dates are day-level. Same-day ties use ascending ISIN; intraday order '
@@ -27,6 +28,11 @@ SPLIT_LAST_K_INSTRUCTION = (
     'Purchase history is split into two labelled blocks from the same past Buy events: '
     'long_term_preferences gives Buy counts per asset over the whole history before the cutoff, '
     'and short_term_interest gives recent Buy events, chronological, with the most recent '
+    'explicitly identified; repeated Buy events are retained and repeat purchases are allowed. ')
+SPLIT_NEUTRAL_LAST_K_INSTRUCTION = (
+    'Purchase history is split into two labelled blocks from the same past Buy events: '
+    'block_a gives Buy counts per asset over the whole history before the cutoff, '
+    'and block_b gives recent Buy events, chronological, with the most recent '
     'explicitly identified; repeated Buy events are retained and repeat purchases are allowed. ')
 SPLIT_WINDOW_INSTRUCTION = (
     'Purchase history is given in two labelled blocks built from the same past Buy events: '
@@ -63,7 +69,17 @@ def pre_cutoff_buys(events, assets, cutoff):
                   if kind == 'Buy' and timestamp[:10] < cutoff and isin in assets)
 
 
-def method_name(history_format, short_term_mode='last_k'):
+def validate_split_labels(history_format, short_term_mode, split_labels):
+    if split_labels not in SPLIT_LABELS:
+        raise ValueError(f'split-labels must be one of {SPLIT_LABELS}')
+    if history_format == 'split' and short_term_mode == 'window' and split_labels == 'neutral':
+        raise ValueError('Neutral split labels are defined only for split last_k, not window mode')
+
+
+def method_name(history_format, short_term_mode='last_k', split_labels='semantic'):
+    validate_split_labels(history_format, short_term_mode, split_labels)
+    if history_format == 'split' and split_labels == 'neutral':
+        return 'llmrank_split_neutral'
     return METHOD_NAMES[(history_format, short_term_mode if history_format == 'split' else None)]
 
 
@@ -91,7 +107,9 @@ def split_history(chronological, assets, cutoff, short_window_days):
 
 
 def prompt_payload(context, assets, history, events, history_events=15, shuffle_seed=None,
-                   history_format='mixed', short_window_days=90, short_term_mode='last_k'):
+                   history_format='mixed', short_window_days=90, short_term_mode='last_k',
+                   split_labels='semantic'):
+    validate_split_labels(history_format, short_term_mode, split_labels)
     if history_events < 1:
         raise ValueError('history-events must be positive')
     if history_format not in HISTORY_FORMATS:
@@ -130,9 +148,10 @@ def prompt_payload(context, assets, history, events, history_events=15, shuffle_
         return {
             'cutoff_exclusive': cutoff,
             'profile_as_of_cutoff': safe_profile,
-            'long_term_preferences': {'buy_counts': buy_counts},
-            'short_term_interest': {'buy_events_oldest_to_newest': recent,
-                                    'most_recent_buy': most_recent},
+            ('block_a' if split_labels == 'neutral' else 'long_term_preferences'): {
+                'buy_counts': buy_counts},
+            ('block_b' if split_labels == 'neutral' else 'short_term_interest'): {
+                'buy_events_oldest_to_newest': recent, 'most_recent_buy': most_recent},
             'chronology_note': MIXED_CHRONOLOGY_NOTE,
             'candidate_assets': candidates,
             'repeat_purchases_allowed': True,
@@ -149,19 +168,25 @@ def prompt_payload(context, assets, history, events, history_events=15, shuffle_
     }
 
 
-def history_instruction(history_format, short_term_mode='last_k', short_window_days=90):
+def history_instruction(history_format, short_term_mode='last_k', short_window_days=90,
+                        split_labels='semantic'):
+    validate_split_labels(history_format, short_term_mode, split_labels)
     if history_format == 'mixed':
         return MIXED_HISTORY_INSTRUCTION
     if short_term_mode == 'last_k':
+        if split_labels == 'neutral':
+            return SPLIT_NEUTRAL_LAST_K_INSTRUCTION
         return SPLIT_LAST_K_INSTRUCTION
     return SPLIT_WINDOW_INSTRUCTION.format(days=short_window_days)
 
 
 def build_prompt(context, assets, history, events, history_events=15, shuffle_seed=None,
-                 history_format='mixed', short_window_days=90, short_term_mode='last_k'):
+                 history_format='mixed', short_window_days=90, short_term_mode='last_k',
+                 split_labels='semantic'):
     payload = prompt_payload(context, assets, history, events, history_events, shuffle_seed,
-                             history_format, short_window_days, short_term_mode)
-    instruction = history_instruction(history_format, short_term_mode, short_window_days)
+                             history_format, short_window_days, short_term_mode, split_labels)
+    instruction = history_instruction(history_format, short_term_mode, short_window_days,
+                                      split_labels)
     return (
         'Rank the supplied candidate assets by relevance to this customer\'s future purchases. '
         'This is an experiment, not investment advice. Use only supplied past facts. '
@@ -223,9 +248,12 @@ def run(args, bundle, generator=None):
         raise ValueError(f'short-term-mode must be one of {SHORT_TERM_MODES}')
     split = args.history_format == 'split'
     window = split and args.short_term_mode == 'window'
-    method = method_name(args.history_format, args.short_term_mode)
+    split_labels = getattr(args, 'split_labels', 'semantic')
+    method = method_name(args.history_format, args.short_term_mode, split_labels)
     # Recorded only for split runs so mixed artifacts stay as before.
     split_settings = {'history_format': 'split', 'short_term_mode': args.short_term_mode}
+    if split and split_labels == 'neutral':
+        split_settings['split_labels'] = split_labels
     if window:
         split_settings['short_window_days'] = args.short_window_days
     args.output_dir.mkdir(parents=True, exist_ok=True)
@@ -234,7 +262,8 @@ def run(args, bundle, generator=None):
         prompts.append((uid, build_prompt(contexts[uid], assets, history.get(uid, {}),
                                          events.get(uid, ()), args.history_events,
                                          args.shuffle_seed, args.history_format,
-                                         args.short_window_days, args.short_term_mode)))
+                                         args.short_window_days, args.short_term_mode,
+                                         split_labels)))
     if args.prepare_only:
         # Distinct staging artifact: no metrics, predictions, or model calls.
         path = args.output_dir / 'ranker_prompts.jsonl'
@@ -314,6 +343,9 @@ def main(argv=None):
                              'events in the last --short-window-days (method llmrank_split_window)')
     parser.add_argument('--short-window-days', type=int, default=90,
                         help='Split window mode only: days before the cutoff in short_term_interest')
+    parser.add_argument('--split-labels', choices=SPLIT_LABELS, default='semantic',
+                        help='Split last_k only: semantic block names (default) or neutral '
+                             'block_a/block_b names (method llmrank_split_neutral)')
     parser.add_argument('--prepare-only', action='store_true', help='Write prompts only; no inference or measured results')
     from runtime import DTYPES  # stdlib-only module import; torch loads only for inference
     parser.add_argument('--dtype', choices=DTYPES, default='auto',

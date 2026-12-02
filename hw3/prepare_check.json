@@ -1,0 +1,77 @@
+{
+  "passed": true,
+  "protocol_hash": "50efd4aeb415ba6f0c66dd0793a7c2033cdc32a42b86b58eebbca3e81eaf3417",
+  "checks": {
+    "same_protocol_hash": true,
+    "same_protocol_contents": true,
+    "same_user_ids_and_order": true,
+    "candidate_assets_exact_and_ordered": true,
+    "neutral_restores_semantic_payload": true,
+    "semantic_reconstructs_mixed_payload": true
+  },
+  "arms": {
+    "mixed": {
+      "user_count": 100,
+      "average_prompt_characters": 13879.87,
+      "checks": {
+        "exactly_100_unique_users": true,
+        "protocol_users_match_prompt_order": true,
+        "protocol_hash_recomputed": true,
+        "cutoff_matches_protocol": true
+      }
+    },
+    "split_semantic": {
+      "user_count": 100,
+      "average_prompt_characters": 14116.87,
+      "checks": {
+        "exactly_100_unique_users": true,
+        "protocol_users_match_prompt_order": true,
+        "protocol_hash_recomputed": true,
+        "cutoff_matches_protocol": true
+      }
+    },
+    "split_neutral": {
+      "user_count": 100,
+      "average_prompt_characters": 14064.87,
+      "checks": {
+        "exactly_100_unique_users": true,
+        "protocol_users_match_prompt_order": true,
+        "protocol_hash_recomputed": true,
+        "cutoff_matches_protocol": true
+      }
+    }
+  },
+  "source_config": {
+    "mixed": {
+      "expected_users": 100,
+      "stage": "prepare_only_no_inference",
+      "cutoff": "2021-06-01",
+      "end_exclusive": "2021-07-01",
+      "candidate_count": 50,
+      "k": 10,
+      "cohort_selection": "warm",
+      "exclude_seen": false
+    },
+    "split_semantic": {
+      "expected_users": 100,
+      "stage": "prepare_only_no_inference",
+      "cutoff": "2021-06-01",
+      "end_exclusive": "2021-07-01",
+      "candidate_count": 50,
+      "k": 10,
+      "cohort_selection": "warm",
+      "exclude_seen": false
+    },
+    "split_neutral": {
+      "expected_users": 100,
+      "stage": "prepare_only_no_inference",
+      "cutoff": "2021-06-01",
+      "end_exclusive": "2021-07-01",
+      "candidate_count": 50,
+      "k": 10,
+      "cohort_selection": "warm",
+      "exclude_seen": false
+    }
+  },
+  "errors": []
+}
