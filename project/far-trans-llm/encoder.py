@@ -8,7 +8,7 @@ import re
 import time
 
 from data_adapter import arguments, load, save_results
-from runtime import LocalGenerator, LoggedGenerator
+from legacy_hw8_david.runtime import LocalGenerator, LoggedGenerator
 
 
 def _normalize(vector):

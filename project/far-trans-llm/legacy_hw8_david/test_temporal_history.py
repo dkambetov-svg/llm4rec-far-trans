@@ -7,8 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-import ranker
-import test_ranker
+from . import ranker, test_ranker
 
 
 CUTOFF = '2021-06-01'

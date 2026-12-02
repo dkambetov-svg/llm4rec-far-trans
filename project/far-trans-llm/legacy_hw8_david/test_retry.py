@@ -6,9 +6,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-import ranker
-import test_ranker
-from test_ranker import IDS
+from . import ranker, test_ranker
+from .test_ranker import IDS
 
 
 class SequenceGenerator:

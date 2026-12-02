@@ -44,7 +44,7 @@ def main():
     log_path = out_dir / 'run.log'
     result_path = out_dir / 'run_wrapper.json'
     cmd = [
-        PY, 'ranker.py',
+        PY, '-m', 'legacy_hw8_david.ranker',
         '--data-dir', '/Users/davidkk/llm4rec-hw2/data/FAR-Trans',
         '--output-dir', str(out_dir),
         '--max-users', '3',

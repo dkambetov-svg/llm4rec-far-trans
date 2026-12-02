@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 import data_adapter
-import ranker
+from . import ranker
 
 
 PINNED_REVISION = '70d244cc86ccca08cf5af4e1e306ecf908b1ad5e'
