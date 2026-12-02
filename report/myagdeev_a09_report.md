@@ -9,7 +9,7 @@
 
 **Index Terms** — LLM reranking, financial asset recommendation, FAR-Trans, failure analysis, nDCG
 
-*Sources.* Paths are relative to `project/far-trans-llm/` (outputs are not in git). **M**, **S**, **W2** = `outputs/kaggle/hw8_mixed`, `hw8_split`, `hw8_split_window_v2`. HW3 numbers come from three read-only scripts in `hw3_checks/` and their outputs in `outputs/hw3_checks/`: `hw3_main_table.py` → `main_table.json`, `hw3_failure_analysis.py` → `failure_analysis.json`, `hw3_repair_sensitivity.py` → `repair_sensitivity.json`.
+*Sources.* Paths are relative to `project/far-trans-llm/` (the run outputs and analysis results used here are committed on this branch). **M**, **S**, **W2** = `outputs/kaggle/hw8_mixed`, `hw8_split`, `hw8_split_window_v2`. HW3 numbers come from three read-only scripts in `hw3_checks/` and their outputs in `outputs/hw3_checks/`: `hw3_main_table.py` → `main_table.json`, `hw3_failure_analysis.py` → `failure_analysis.json`, `hw3_repair_sensitivity.py` → `repair_sensitivity.json`.
 
 ## 1 Introduction
 
