@@ -74,7 +74,9 @@ def main():
     if (folder/"REVISION").read_text().strip() != REV:
         raise ValueError("unexpected revision")
     tok = transformers.AutoTokenizer.from_pretrained(folder,local_files_only=True)
-    data = json.load(sys.stdin)
+    job = json.load(sys.stdin)
+    data = job["data"]
+    phase = job["phase"]
     seqs, hashes, sizes = [], [], []
     labels = None
     for body in data:
@@ -96,6 +98,17 @@ def main():
         folder,local_files_only=True,dtype=torch.bfloat16,attn_implementation="sdpa").to("cuda").eval()
     torch.cuda.synchronize()
     t2 = time.perf_counter()
+    if phase != "base":
+        params = install(model,torch)
+        if phase in ("tiny","bench","full"):
+            stats = fit(model,torch,seqs,labels,job["targets"],params,phase,forward)
+            stats.update(peak_bytes=torch.cuda.max_memory_allocated(),reserved_bytes=torch.cuda.max_memory_reserved(),
+                         revision=REV,params=sum(p.numel() for p in model.parameters() if not p.requires_grad),
+                         max_tokens=max(map(len,seqs)),prompts=hashes,torch=torch.__version__,
+                         gpu=torch.cuda.get_device_name(),transformers=transformers.__version__)
+            json.dump(stats,sys.stdout,allow_nan=False)
+            return
+        restore(params,job["adapter"],torch)
     values = []
     with torch.inference_mode():
         for seq in seqs:
@@ -106,7 +119,7 @@ def main():
         batch = forward(model,torch,[seqs[i] for i in pair],labels).tolist()
     report = dict(revision=REV, gpu=torch.cuda.get_device_name(),torch=torch.__version__,
                   cuda=torch.version.cuda,transformers=transformers.__version__,python=sys.version.split()[0],
-                  params=sum(p.numel() for p in model.parameters()),dtype="bf16",label_ids=labels,
+                  params=sum(p.numel() for p in model.parameters() if phase=="base" or not p.requires_grad),dtype="bf16",label_ids=labels,
                   tokenizer_sha=hashlib.sha256((folder/"tokenizer.json").read_bytes()).hexdigest(),
                   prep_s=t1-start,load_s=t2-t1,inference_s=t3-t2,peak_bytes=torch.cuda.max_memory_allocated(),
                   reserved_bytes=torch.cuda.max_memory_reserved())

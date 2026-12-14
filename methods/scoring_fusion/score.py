@@ -29,6 +29,8 @@ def execute(run, split="may", adapter=None):
     if split=="may":
         cases.extend((u,v) for v in ("labels","rows") for u in list(rows)[:50])
     bodies, mappings = zip(*(project(rows[u],assets,v) for u,v in cases))
+    if adapter and read(adapter.with_name("verified.json"))["adapter_sha"] != sha(adapter):
+        raise ValueError("adapter not verified")
     raw = run_gpu(bodies) if adapter is None else run_gpu(bodies,adapter=adapter)
     report = raw["report"]
     if any(len(raw[k]) != len(cases) for k in ("prompts","logits","sizes")):
@@ -69,4 +71,5 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("run")
     parser.add_argument("--split",default="may",choices=["may","july","official"])
+    parser.add_argument("--adapter",type=Path)
     print(execute(**vars(parser.parse_args())))
