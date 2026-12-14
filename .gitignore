@@ -6,3 +6,17 @@ outputs/
 generation_cache/
 *.safetensors
 .DS_Store
+
+# Local course materials and private runs
+/info/
+/submission/private/
+*.zip
+.env
+*.pem
+predictions.csv
+*.jsonl
+!/coursework/week08/submission/alektorov_a08_session.jsonl
+*.pt
+*.ckpt
+/.idea/
+/.vscode/

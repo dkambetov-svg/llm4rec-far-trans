@@ -17,11 +17,11 @@ hf download HuggingFaceTB/SmolLM2-135M-Instruct --revision 12fd25f77366fa6b3b4b7
 starter=project/far-trans
 data=data/FAR-Trans
 python "$starter/starter.py" run --data-dir "$data" --output-dir data/baseline
-python "gleb alektorov/work/rank.py" --starter "$starter" --data "$data" --baseline data/baseline --model data/model --out data/outputs
+python "coursework/week08/work/rank.py" --starter "$starter" --data "$data" --baseline data/baseline --model data/model --out data/outputs
 for arm in flat split; do
   python "$starter/starter.py" run --stage ranker --data-dir "$data" --responses "data/outputs/$arm.jsonl" --output-dir "data/$arm"
 done
-python "gleb alektorov/work/audit.py" data
+python "coursework/week08/work/audit.py" data
 ```
 
 The local inference log contains complete prompts, candidate-to-letter mappings, all scores, time and errors. Keep it private. The two starter output directories contain the original ISINs, full protocol and per-user evaluation. Each fresh experiment should use a new output directory.
