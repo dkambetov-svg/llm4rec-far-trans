@@ -99,6 +99,9 @@ def main():
     torch.cuda.synchronize()
     t2 = time.perf_counter()
     if phase != "base":
+        import runpy
+        adapter_module = runpy.run_path(str(Path(__file__).with_name("lora.py")))
+        install, fit, restore = (adapter_module[k] for k in ("install", "fit", "restore"))
         params = install(model,torch)
         if phase in ("tiny","bench","full"):
             stats = fit(model,torch,seqs,labels,job["targets"],params,phase,forward)

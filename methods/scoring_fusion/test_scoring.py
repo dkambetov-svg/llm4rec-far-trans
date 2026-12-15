@@ -68,3 +68,68 @@ class Scoring(unittest.TestCase):
                 return {"input_ids":[[1,2]]*50}
         with self.assertRaises(ValueError):
             label_ids(Tokenizer(),"test",[1])
+
+
+class Integration(unittest.TestCase):
+    def test_isolated_transport(self):
+        import json
+        from methods.scoring_fusion import transport
+        body = {"table":[[i,i+1,"Bond","test",0,-1] for i in range(50)],"recent":[]}
+        import sys
+        with patch.object(transport.Path,"is_file",return_value=True), patch.object(transport.subprocess,"run") as call:
+            call.return_value.stdout = b'{}'
+            transport.run_gpu([body])
+            cmd = call.call_args.args[0]
+            self.assertEqual(cmd, [sys.executable,"-I","-B",str(transport.WORKER.resolve())])
+            env = call.call_args.kwargs["env"]
+            self.assertEqual(env["HF_HUB_OFFLINE"],"1")
+            self.assertEqual(set(env),{"PATH","HOME","TMPDIR","HF_HOME","HF_HUB_OFFLINE",
+                                      "TRANSFORMERS_OFFLINE","HF_HUB_DISABLE_TELEMETRY",
+                                      "TOKENIZERS_PARALLELISM","CUDA_CACHE_DISABLE"})
+            self.assertEqual(json.loads(call.call_args.kwargs["input"]),{"data":[body],"phase":"base"})
+            call.reset_mock()
+            for extra in ("user_id","raw","env","profile","labels"):
+                with self.assertRaises(ValueError):
+                    transport.run_gpu([{**body,extra:"unexpected"}])
+            call.assert_not_called()
+
+    def test_fusion_and_handoff(self):
+        from pathlib import Path
+        import tempfile
+        from shared import runs
+        from shared.protocol import save,sha
+        from methods.scoring_fusion import fusion
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            pool=[str(i) for i in range(50)]
+            meta=dict(users_sha="cohort",pools={"P2":"ordered"},split="may")
+            rows={u:{"candidates":pool} for u in ["a","b"]}
+            def make(role,method,orders,fail=None):
+                path=root/role/"artifacts"/method/"order.json"
+                save(path,orders)
+                return runs.record(role,method,"may","P2",method,{u:r[:10] for u,r in orders.items()},
+                                   {"order_sha256":sha(path)},{"generation_s":1.0},fail)
+            with patch.object(runs,"OUT",root),patch.object(fusion,"ROOT",root/"scoring_fusion"), \
+                    patch.object(runs,"snapshot",return_value=(meta,rows,{})), \
+                    patch.object(fusion,"frozen",return_value=(meta,rows,{})):
+                k=make("classical","L",{u:pool[::-1] for u in rows})
+                x=make("scoring_fusion","S0",{u:pool for u in rows},{"b":"nonfinite"})
+                b=make("generative","B",{u:pool[:10] for u in rows})
+                h=fusion.combine("H","may","testH",x,k)
+                f=fusion.combine("F","may","testF",b)
+                self.assertEqual(runs.load_csv(h/"predictions.csv","H")["b"],pool[::-1][:10])
+                self.assertEqual(runs.load_csv(f/"predictions.csv","F")["a"],pool[:10])
+                with self.assertRaises(ValueError):
+                    fusion.combine("F","may","kInvalid",b,k)
+                with self.assertRaises(ValueError):
+                    fusion.source(k,{**meta,"users_sha":"other"},rows,"H")
+                with self.assertRaises(ValueError):
+                    fusion.source(x,meta,rows,"H","0"*64)
+                (root/"generative/artifacts/B/order.json").write_text("{}")
+                with self.assertRaises(ValueError):
+                    fusion.combine("F","may","tampered",b)
+
+    def test_independent_metric(self):
+        from methods.scoring_fusion.audit import ndcg
+        self.assertAlmostEqual(ndcg(["x","a"],["a","z"]), 0.38685280723454163)
+        self.assertEqual(ndcg(["x"],[]),0)

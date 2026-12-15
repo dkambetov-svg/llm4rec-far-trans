@@ -1,10 +1,11 @@
-"""Use an existing multiplexed connection only, with no authentication fallback."""
+"""Local-only offline model execution. Never connect to a remote host."""
 import base64
 import json
 import hashlib
 import re
 from pathlib import Path
-import shlex
+import sys
+import tempfile
 import subprocess
 from .features import validate_body
 
@@ -30,7 +31,7 @@ def run_gpu(bodies,phase="base",targets=None,adapter=None):
     for body in bodies:
         validate_body(body)
     job = {"data":bodies,"phase":phase}
-    code = WORKER.read_text()
+
     if adapter:
         job.update(phase="restore",adapter=base64.b64encode(adapter_bytes(adapter)).decode())
     elif phase in ("tiny","bench","full"):
@@ -40,18 +41,16 @@ def run_gpu(bodies,phase="base",targets=None,adapter=None):
         job["targets"] = targets
     elif phase!="base":
         raise ValueError("invalid phase")
-    if job["phase"]!="base":
-        code = WORKER.with_name("lora.py").read_text()+"\n"+code
-    sock = Path.home()/".ssh"/"llm4rec-gleb.sock"
-    if not sock.is_socket():
-        raise RuntimeError("Open the local course SSH control socket first")
-    command = ["ssh","-F","/dev/null","-a","-x","-T","-o","ClearAllForwardings=yes",
-               "-o","BatchMode=yes","-o","PubkeyAuthentication=no","-o","IdentityAgent=none",
-               "-o","ProxyCommand=false","-S",str(sock),"course-gpu",
-               "cd ~/qwen3-1.7b && env -i PATH=/usr/bin:/bin HOME=$HOME HF_HUB_OFFLINE=1 "
-               "TOKENIZERS_PARALLELISM=false PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -c "
-               +shlex.quote(code)]
-    p = subprocess.run(command,input=json.dumps(job).encode(),stdout=subprocess.PIPE)
-    if p.returncode:
-        raise RuntimeError(f"GPU job failed ({p.returncode})")
+
+    folder = Path("data/qwen3-1.7b/model").resolve()
+    if not (folder/"REVISION").is_file():
+        raise FileNotFoundError("Local Qwen3 checkpoint missing. No upload or download attempted.")
+    with tempfile.TemporaryDirectory() as scratch:
+        # No inherited credentials, SSH socket, user configs or online model resolution.
+        env = dict(PATH="/usr/bin:/bin", HOME=scratch, TMPDIR=scratch, HF_HOME=scratch,
+                   HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", HF_HUB_DISABLE_TELEMETRY="1",
+                   TOKENIZERS_PARALLELISM="false", CUDA_CACHE_DISABLE="1")
+        p = subprocess.run([sys.executable,"-I","-B",str(WORKER.resolve())],
+                           cwd=folder.parent,env=env,input=json.dumps(job).encode(),
+                           stdout=subprocess.PIPE,check=True)
     return json.loads(p.stdout)
