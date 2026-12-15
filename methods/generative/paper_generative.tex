@@ -8,7 +8,7 @@ A small language model asked to rank candidates does not always return a clean a
 
 We study this choice on FAR-Trans \cite{fartrans}, where the task is to recommend ten financial assets that a retail investor will buy in the next 60 days. Our question is narrow: how does mean nDCG@10 change if, when Qwen3-1.7B makes an error, we keep the valid unique assets in the order the model gave them and fill the rest from the original candidates, instead of falling back to the original top ten? Both versions see the same users, the same ordered list of 50 candidates, the same prompt and the same raw model answer. Only the handling of the answer differs.
 
-The recovery rule itself is not new. RankGPT \cite{rankgpt} uses it when it reranks documents. Our contribution is to measure its effect in a strict top-10 setting over 50 asset identifiers, and to separate two things the rule does at once: it keeps the assets the model chose, and it keeps the order in which the model put them. We report how many answers needed recovery at all, because with few errors the effect is close to zero by construction.
+The recovery rule itself is not new. RankGPT \cite{rankgpt} uses it when it reranks documents. Our contribution is to measure its effect in a strict top-10 setting over 50 asset identifiers, and to separate two things the rule does at once: it keeps the assets the model chose, and it keeps the order in which the model put them. We report how many answers needed recovery at all, because with few errors the effect is close to zero by construction. In short: on the development month recovery helped slightly, on the official cohort it did not (B $-$ A $=$ $-$0.00026); what helps is keeping the model's choice of assets, not its order.
 
 \section{Related work}
 
@@ -60,6 +60,25 @@ The main difference is small. B $-$ A $=$ +0.000251 (unrounded 0.000250828630821
 B $-$ D $=$ 0 for every user: on May the order the model chose inside the recovered subset never changed a score. Recovery helped only by keeping the model's choice of assets.
 
 The model itself did not beat the candidate order. 138 of the 273 valid answers were exactly the first ten candidates, the position bias reported by Hou et al. \cite{llmrank}, and the remaining valid permutations were slightly worse than C in total: A $-$ C $=$ $-$0.00019. After recovery B is above C by only 0.00006. On May recovery is safe, it never hurt a user, but it decides little, because errors are rare and most of them belong to users without targets (16 of 27).
+
+\begin{table}[t]
+\caption{GSB, 433 users, official evaluator. One journal of Qwen answers read by three policies. Scored once, after the team decision.}
+\label{tab:generative-gsb}
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lrrl}
+\hline
+Method & nDCG@10 & $\Delta$ & Full fallback / N \\
+\hline
+C, P2 order & \textbf{TBD} & -- & -- \\
+A, full fallback & 0.51695 & -- & 34 / 433 \\
+B, recovery & 0.51669 & B $-$ A $=$ $-$0.00026 & 0 / 433 \\
+D, recovery in P2 order & 0.51730 & B $-$ D $=$ $-$0.00061 & 0 / 433 \\
+\hline
+\end{tabular}}
+\end{table}
+
+\textbf{GSB.} On the 433 official users 399 answers were valid and 34 were not; every invalid answer contained at least one valid candidate, so B and D never fell back to C. The main difference changes sign: B $-$ A $=$ $-$0.000262 (unrounded $-$0.0002616755080682). The ablation explains why. Keeping the assets the model chose but ordering them by P2 helps a little, D $-$ A $=$ +0.000353, while the model's own order inside the same set hurts more, B $-$ D $=$ $-$0.000614. All three differences come from at most 34 of 433 users and are below 0.001. The official evaluator returns only means and the labels are not stored locally, so we report no per-user test and claim no significance.
 
 \textbf{Reference ranker R.} We ran the course ranker unchanged on the 433 official users with the same model and revision. It ranks the 50 CBF candidates, not P2, and sends the full payload as JSON. With full fallback it reached nDCG@10 $=$ 0.19787 against 0.19189 for its own CBF order (+0.00597). Only 61 of 433 answers were used: 242 contained an ISIN outside the candidate list, 56 repeated an ISIN, and for 74 users the prompt exceeded the context budget, so no answer was generated. Our compact template \texttt{gen\_v1} produced 399 valid answers out of 433 with no prompt over the limit. The pools differ, so we compare error rates, not scores.
 
