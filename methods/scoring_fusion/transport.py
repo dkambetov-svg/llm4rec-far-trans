@@ -1,11 +1,10 @@
-"""Local-only offline model execution. Never connect to a remote host."""
+"""Use an existing SSH master only. No fallback connection."""
 import base64
 import json
 import hashlib
 import re
 from pathlib import Path
-import sys
-import tempfile
+import shlex
 import subprocess
 from .features import validate_body
 
@@ -42,15 +41,34 @@ def run_gpu(bodies,phase="base",targets=None,adapter=None):
     elif phase!="base":
         raise ValueError("invalid phase")
 
-    folder = Path("data/qwen3-1.7b/model").resolve()
-    if not (folder/"REVISION").is_file():
-        raise FileNotFoundError("Local Qwen3 checkpoint missing. No upload or download attempted.")
-    with tempfile.TemporaryDirectory() as scratch:
-        # No inherited credentials, SSH socket, user configs or online model resolution.
-        env = dict(PATH="/usr/bin:/bin", HOME=scratch, TMPDIR=scratch, HF_HOME=scratch,
-                   HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", HF_HUB_DISABLE_TELEMETRY="1",
-                   TOKENIZERS_PARALLELISM="false", CUDA_CACHE_DISABLE="1")
-        p = subprocess.run([sys.executable,"-I","-B",str(WORKER.resolve())],
-                           cwd=folder.parent,env=env,input=json.dumps(job).encode(),
-                           stdout=subprocess.PIPE,check=True)
+    return remote("gpu",job)
+
+
+BOOT = """import json, os, sys, tempfile
+with tempfile.TemporaryDirectory(dir='/dev/shm') as tmp:
+    os.environ.update(HOME=tmp, TMPDIR=tmp, HF_HOME=tmp, XDG_CACHE_HOME=tmp)
+    tempfile.tempdir=tmp
+    source=json.loads(sys.stdin.readline())
+    exec(compile(source,'<worker>','exec'),{'__name__':'__main__'})
+"""
+
+
+def remote(mode, job):
+    files = {"gpu":("lora.py","worker.py"), "fusion":("orders.py",),
+             "metrics":("metrics_worker.py",)}[mode]
+    code = "\n".join(WORKER.with_name(f).read_text() for f in files)
+    socket = Path.home()/".ssh"/"llm4rec-gleb.sock"
+    if not socket.is_socket():
+        raise ConnectionError("Open the course SSH master first")
+    command = ("cd ~/qwen3-1.7b && umask 077 && env -i PATH=/usr/bin:/bin "
+               "HF_HUB_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1 TRANSFORMERS_OFFLINE=1 "
+               "CUDA_CACHE_DISABLE=1 TOKENIZERS_PARALLELISM=false .venv/bin/python -I -B -c "
+               + shlex.quote(BOOT))
+    args = ["ssh","-F","/dev/null","-a","-x","-T","-o","BatchMode=yes",
+            "-o","PubkeyAuthentication=no","-o","IdentityAgent=none",
+            "-o","ClearAllForwardings=yes","-o","ProxyCommand=false",
+            "-S",str(socket),"course-gpu",command]
+    payload = json.dumps(code)+"\n"+json.dumps(job,allow_nan=False)
+    p = subprocess.run(args,input=payload.encode(),env={"PATH":"/usr/bin:/bin"},
+                       stdout=subprocess.PIPE,check=True)
     return json.loads(p.stdout)

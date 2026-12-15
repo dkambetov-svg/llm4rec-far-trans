@@ -1,6 +1,7 @@
 """Weighted reciprocal ranks and local, hash-checked handoff."""
 import argparse
-from fractions import Fraction
+from .orders import check, fuse
+from .transport import remote
 from pathlib import Path
 import re
 from time import perf_counter
@@ -9,29 +10,6 @@ from shared.protocol import OUT, digest, save, sha
 from shared.runs import inspect_run, load_csv, read, record, snapshot
 
 ROOT = OUT / "scoring_fusion"
-
-
-def check(ids, pool, count):
-    if (len(pool) != 50 or len(set(pool)) != 50 or len(ids) != count
-            or len(set(ids)) != count or not set(ids).issubset(pool)):
-        raise ValueError("invalid ranking or wrong pool")
-
-
-def fuse(base, signal, kind, failed=False):
-    if kind not in ("F", "H"):
-        raise ValueError(kind)
-    check(signal, base, 10 if kind == "F" else 50)
-    if failed:
-        return list(base)
-    ranks = {a:i for i,a in enumerate(signal,1)}
-    # Exact rational arithmetic keeps mathematically tied scores tied.
-    def key(pair):
-        i, a = pair
-        score = Fraction(3,10+i)
-        if a in ranks:
-            score += Fraction(1,10+ranks[a])
-        return -score,i,a
-    return [a for _,a in sorted(enumerate(base,1),key=key)]
 
 
 def frozen(split):
@@ -95,9 +73,16 @@ def combine(kind,split,run,signal,k=None,signal_sha=None,k_sha=None):
     else:
         base = {u:r["candidates"] for u,r in rows.items()}
         control = dict(method="C",order_sha256=meta["pools"]["P2"],generation_s=0)
-    orders = {u:fuse(base[u],signals[u],kind,kind=="H" and u in failures) for u in rows}
-    changed = sum(orders[u][:10] != base[u][:10] for u in rows)
-    composition = sum(set(orders[u][:10]) != set(base[u][:10]) for u in rows)
+    batch = []
+    for u in rows:
+        positions = {a:i for i,a in enumerate(base[u])}
+        batch.append(([positions[a] for a in signals[u]], kind=="H" and u in failures))
+    result = remote("fusion",dict(kind=kind,batch=batch))
+    orders = {}
+    for u,indices in zip(rows,result["orders"],strict=True):
+        check(indices,range(50),50)
+        orders[u] = [base[u][i] for i in indices]
+    changed,composition = result["changed"],result["composition"]
     cfg = dict(control=control,signal=src,weights=[0.75,0.25],offset=10,
                changed_vs_control=changed,set_changed_vs_control=composition)
     seconds = perf_counter()-start

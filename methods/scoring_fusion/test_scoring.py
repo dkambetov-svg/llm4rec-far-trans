@@ -1,3 +1,4 @@
+from methods.scoring_fusion.orders import calculate
 import unittest
 from unittest.mock import patch
 from methods.scoring_fusion.features import project, validate_body
@@ -71,22 +72,38 @@ class Scoring(unittest.TestCase):
 
 
 class Integration(unittest.TestCase):
+    def test_missing_socket(self):
+        from methods.scoring_fusion import transport
+        with patch.object(transport.Path,"is_socket",return_value=False), patch.object(transport.subprocess,"run") as call:
+            with self.assertRaises(ConnectionError):
+                transport.run_gpu([])
+            call.assert_not_called()
+
+    def test_workers(self):
+        from methods.scoring_fusion.worker import position_order
+        from methods.scoring_fusion.metrics_worker import calculate as metric
+        body={"table":[[49-i,i+1] for i in reversed(range(50))]}
+        for vec in (None,[1.]*50):
+            self.assertEqual(position_order(body,vec),list(reversed(range(50))))
+        self.assertEqual(position_order(body,list(range(50,0,-1))),list(range(50)))
+        self.assertEqual(metric([(0,[False]*10),(1,[True]+[False]*9)]),.5)
+
     def test_isolated_transport(self):
         import json
         from methods.scoring_fusion import transport
         body = {"table":[[i,i+1,"Bond","test",0,-1] for i in range(50)],"recent":[]}
-        import sys
-        with patch.object(transport.Path,"is_file",return_value=True), patch.object(transport.subprocess,"run") as call:
+        with patch.object(transport.Path,"is_socket",return_value=True), patch.object(transport.subprocess,"run") as call:
             call.return_value.stdout = b'{}'
             transport.run_gpu([body])
             cmd = call.call_args.args[0]
-            self.assertEqual(cmd, [sys.executable,"-I","-B",str(transport.WORKER.resolve())])
-            env = call.call_args.kwargs["env"]
-            self.assertEqual(env["HF_HUB_OFFLINE"],"1")
-            self.assertEqual(set(env),{"PATH","HOME","TMPDIR","HF_HOME","HF_HUB_OFFLINE",
-                                      "TRANSFORMERS_OFFLINE","HF_HUB_DISABLE_TELEMETRY",
-                                      "TOKENIZERS_PARALLELISM","CUDA_CACHE_DISABLE"})
-            self.assertEqual(json.loads(call.call_args.kwargs["input"]),{"data":[body],"phase":"base"})
+            self.assertEqual(cmd[0],"ssh")
+            self.assertIn("ProxyCommand=false",cmd)
+            self.assertIn("IdentityAgent=none",cmd)
+            self.assertIn("HF_HUB_OFFLINE=1",cmd[-1])
+            self.assertEqual(call.call_args.kwargs["env"],{"PATH":"/usr/bin:/bin"})
+            code,job=call.call_args.kwargs["input"].splitlines()
+            compile(json.loads(code),"<worker>","exec")
+            self.assertEqual(json.loads(job),{"data":[body],"phase":"base"})
             call.reset_mock()
             for extra in ("user_id","raw","env","profile","labels"):
                 with self.assertRaises(ValueError):
@@ -111,7 +128,7 @@ class Integration(unittest.TestCase):
                                    {"order_sha256":sha(path)},{"generation_s":1.0},fail)
             with patch.object(runs,"OUT",root),patch.object(fusion,"ROOT",root/"scoring_fusion"), \
                     patch.object(runs,"snapshot",return_value=(meta,rows,{})), \
-                    patch.object(fusion,"frozen",return_value=(meta,rows,{})):
+                    patch.object(fusion,"remote",side_effect=lambda mode,job:calculate(job)),patch.object(fusion,"frozen",return_value=(meta,rows,{})):
                 k=make("classical","L",{u:pool[::-1] for u in rows})
                 x=make("scoring_fusion","S0",{u:pool for u in rows},{"b":"nonfinite"})
                 b=make("generative","B",{u:pool[:10] for u in rows})

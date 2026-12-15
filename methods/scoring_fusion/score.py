@@ -39,8 +39,9 @@ def execute(run, split="may", adapter=None):
         raise ValueError("invalid tokenization")
     groups = {v:{} for _,v in cases}
     failures = {}
-    for (u,v),mapping,vec in zip(cases,mappings,raw["logits"]):
-        groups[v][u] = rank(rows[u]["candidates"],mapping,vec)
+    for (u,v),mapping,vec,indices in zip(cases,mappings,raw["logits"],raw["orders"],strict=True):
+        check(indices,range(50),50)
+        groups[v][u] = [mapping[i] for i in indices]
         if vec is None:
             if v!="base":
                 raise ValueError("invalid diagnostic")
@@ -51,12 +52,7 @@ def execute(run, split="may", adapter=None):
     for v in groups:
         if v!="base":
             save(dest/(v+".json"),groups[v])
-    batch = []
-    for i,vec in zip(raw["pair"],raw["batch"]):
-        u,v = cases[i]
-        one = groups[v][u]
-        other = rank(rows[u]["candidates"],mappings[i],vec)
-        batch.append(dict(overlap=len(set(one[:10])&set(other[:10])),first=one[0]==other[0]))
+    batch = raw["batches"]
     cfg = dict(seed=42,model="Qwen/Qwen3-1.7B",revision=report["revision"],batch_size=1,
                diagnostics=len(cases)-len(rows),batch_test=batch,worker_sha=sha(WORKER),
                input_sha=digest(bodies),prompts_sha=digest(raw["prompts"]),raw_sha=sha(dest/"raw.json"),

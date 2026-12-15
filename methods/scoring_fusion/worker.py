@@ -66,6 +66,11 @@ def forward(model, torch, seqs, labels):
     return logits.float()
 
 
+def position_order(body,vec):
+    labels = [r[0] for r in sorted(body["table"],key=lambda r:r[1])]
+    return labels if vec is None else sorted(labels,key=lambda i:-vec[i])
+
+
 def main():
     start = time.perf_counter()
     import torch
@@ -99,9 +104,6 @@ def main():
     torch.cuda.synchronize()
     t2 = time.perf_counter()
     if phase != "base":
-        import runpy
-        adapter_module = runpy.run_path(str(Path(__file__).with_name("lora.py")))
-        install, fit, restore = (adapter_module[k] for k in ("install", "fit", "restore"))
         params = install(model,torch)
         if phase in ("tiny","bench","full"):
             stats = fit(model,torch,seqs,labels,job["targets"],params,phase,forward)
@@ -126,7 +128,12 @@ def main():
                   tokenizer_sha=hashlib.sha256((folder/"tokenizer.json").read_bytes()).hexdigest(),
                   prep_s=t1-start,load_s=t2-t1,inference_s=t3-t2,peak_bytes=torch.cuda.max_memory_allocated(),
                   reserved_bytes=torch.cuda.max_memory_reserved())
-    json.dump(dict(report=report,prompts=hashes,sizes=sizes,logits=values,batch=batch,pair=pair),
+    orders = [position_order(b,v) for b,v in zip(data,values,strict=True)]
+    batches = []
+    for i,vec in zip(pair,batch):
+        one,other = orders[i],position_order(data[i],vec)
+        batches.append(dict(overlap=len(set(one[:10])&set(other[:10])),first=one[0]==other[0]))
+    json.dump(dict(report=report,orders=orders,batches=batches,prompts=hashes,sizes=sizes,logits=values,batch=batch,pair=pair),
               sys.stdout,allow_nan=False)
 
 
