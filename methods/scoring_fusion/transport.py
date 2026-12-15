@@ -27,7 +27,7 @@ def adapter_bytes(path):
     return raw
 
 
-def run_gpu(bodies,phase="base",targets=None,adapter=None):
+def run_gpu(bodies,phase="base",targets=None,adapter=None,loss="pair"):
     for body in bodies:
         validate_body(body)
     job = {"data":bodies,"phase":phase}
@@ -38,7 +38,9 @@ def run_gpu(bodies,phase="base",targets=None,adapter=None):
         if len(targets)!=len(bodies) or any(not 0<len(t)<50 or sorted(set(t))!=t
                 or any(type(i) is not int or not 0<=i<50 for i in t) for t in targets):
             raise ValueError("invalid training indices")
-        job["targets"] = targets
+        if loss not in ("pair","list"):
+            raise ValueError("loss")
+        job.update(targets=targets,loss=loss)
     elif phase!="base":
         raise ValueError("invalid phase")
 

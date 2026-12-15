@@ -15,7 +15,7 @@ from .fusion import frozen, ROOT
 from .transport import run_gpu
 
 
-def groups():
+def groups(limit=1024):
     by_date, stats = [], {}
     for split in ["train1","train2","train3","train4","train5"]:
         meta,rows,assets = frozen(split)
@@ -32,17 +32,27 @@ def groups():
         stats[split]=dict(total=len(rows),eligible=len(candidates))
         by_date.append(sorted(candidates,key=lambda x:digest([42,split,x[1]])))
     balanced = [item for group in itertools.zip_longest(*by_date) for item in group if item]
-    chosen = balanced[:1024]
+    chosen = balanced[:limit]
     chosen.sort(key=lambda x:digest(["mix",42,x[0],x[1]]))
     return chosen,stats
 
 
-def dataset():
-    chosen,stats = groups()
+PLANS={
+    "S1":(1024,"base","pair"),
+    "S2":(1024,"rows","pair"),
+    "S3":(None,"rows","pair"),
+    "S4":(1024,"base","list"),
+    "S5":(None,"base","pair"),
+}
+
+
+def dataset(plan="S1"):
+    limit,variant,loss=PLANS[plan]
+    chosen,stats = groups(limit)
     bodies,targets,private = [],[],[]
     repeats = 0
     for s,u,r,a,positive in chosen:
-        body,mapping = project(r,a)
+        body,mapping = project(r,a,variant,permutation_seed=101)
         bodies.append(body)
         targets.append(sorted(mapping.index(x) for x in positive))
         private.append([s,u])
@@ -52,11 +62,11 @@ def dataset():
               positive_count=sum(map(len,targets)),label_counts=dict(Counter(itertools.chain(*targets))))
 
 
-def main(phase,run):
+def main(phase,run,plan="S1"):
     if not run.isidentifier():
         raise ValueError("run")
     folder = ROOT/"training"/run
-    bodies,targets,private,stats=dataset()
+    bodies,targets,private,stats=dataset(plan)
     if phase=="full" and len(bodies)<256:
         raise ValueError("too few examples")
     if phase=="tiny":
@@ -70,12 +80,12 @@ def main(phase,run):
     positives=[targets[i] for i in idx]
     folder.mkdir(parents=True,exist_ok=False)
     save(folder/"groups.json",[private[i] for i in idx])
-    stats.update(phase=phase,examples=len(idx),input_sha=digest([subset,positives]),
+    stats.update(plan=plan,loss=PLANS[plan][2],phase=phase,examples=len(idx),input_sha=digest([subset,positives]),
                  command=shlex.join(sys.orig_argv),seed=42,rank=8,alpha=16,dropout=0.05,
                  projections=["q_proj","v_proj"],lr=1e-4,weight_decay=0.01,accumulation=8,
                  git=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip(),
                  dirty=bool(subprocess.check_output(["git","status","--porcelain"])))
-    result = run_gpu(subset,phase,positives)
+    result = run_gpu(subset,phase,positives,loss=PLANS[plan][2])
     if phase=="full":
         path = folder/"adapter_model.safetensors"
         path.write_bytes(base64.b64decode(result.pop("adapter"),validate=True))
@@ -89,4 +99,5 @@ if __name__=="__main__":
     p=argparse.ArgumentParser()
     p.add_argument("phase",choices=["tiny","bench","full"])
     p.add_argument("run")
+    p.add_argument("--plan",choices=PLANS,default="S1")
     main(**vars(p.parse_args()))

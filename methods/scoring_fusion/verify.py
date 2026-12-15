@@ -9,7 +9,7 @@ from .transport import run_gpu
 
 def verify(folder):
     stats = read(folder/"training.json")
-    bodies,targets,_,_ = dataset()
+    bodies,targets,_,_ = dataset(stats.get("plan","S1"))
     if stats["phase"]!="full" or digest([bodies,targets])!=stats["input_sha"]:
         raise ValueError("training input changed")
     result = run_gpu(bodies[:8],adapter=folder/"adapter_model.safetensors")

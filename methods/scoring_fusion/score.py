@@ -57,10 +57,14 @@ def execute(run, split="may", adapter=None):
                diagnostics=len(cases)-len(rows),batch_test=batch,worker_sha=sha(WORKER),
                input_sha=digest(bodies),prompts_sha=digest(raw["prompts"]),raw_sha=sha(dest/"raw.json"),
                tokenizer_sha=report["tokenizer_sha"],fallback="C if nonfinite",pool_sha=meta["pools"]["P2"])
+    method="S0"
     if adapter:
+        from shared.runs import read
+        receipt=adapter.with_name("training.json")
+        method=read(receipt).get("plan","S1") if receipt.exists() else "S1"
         cfg["adapter_sha"]=sha(adapter)
     timing = dict(generation_s=time.perf_counter()-start,**report)
-    return publish(run,split,"S1" if adapter else "S0",groups["base"],cfg,timing,failures)
+    return publish(run,split,method,groups["base"],cfg,timing,failures)
 
 
 if __name__ == "__main__":

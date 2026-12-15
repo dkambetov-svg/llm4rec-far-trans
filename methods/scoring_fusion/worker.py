@@ -106,7 +106,7 @@ def main():
     if phase != "base":
         params = install(model,torch)
         if phase in ("tiny","bench","full"):
-            stats = fit(model,torch,seqs,labels,job["targets"],params,phase,forward)
+            stats = fit(model,torch,seqs,labels,job["targets"],params,phase,forward,job["loss"])
             stats.update(peak_bytes=torch.cuda.max_memory_allocated(),reserved_bytes=torch.cuda.max_memory_reserved(),
                          revision=REV,params=sum(p.numel() for p in model.parameters() if not p.requires_grad),
                          max_tokens=max(map(len,seqs)),prompts=hashes,torch=torch.__version__,

@@ -40,7 +40,7 @@ def restore(params, blob, torch):
             params[k].copy_(v)
 
 
-def fit(model, torch, seqs, labels, targets, params, phase, forward):
+def fit(model, torch, seqs, labels, targets, params, phase, forward, objective="pair"):
     import time
     import math
     from safetensors.torch import save
@@ -55,7 +55,9 @@ def fit(model, torch, seqs, labels, targets, params, phase, forward):
         pos = torch.zeros(50,dtype=torch.bool,device="cuda")
         pos[targets[i]] = True
         gaps = z[pos][:,None]-z[~pos][None,:]
-        return torch.nn.functional.softplus(-gaps).mean(),gaps.mean()
+        loss = (-torch.log_softmax(z,dim=0)[pos].mean() if objective=="list"
+                else torch.nn.functional.softplus(-gaps).mean())
+        return loss,gaps.mean()
 
     def gap():
         model.eval()
@@ -70,6 +72,8 @@ def fit(model, torch, seqs, labels, targets, params, phase, forward):
     model.train()
     for _ in range(epochs):
         for off in range(0,len(seqs),8):
+            if off%512==0:
+                print("train",off,len(seqs),file=sys.stderr,flush=True)
             optimizer.zero_grad(set_to_none=True)
             indices = range(off,min(off+8,len(seqs)))
             avg = 0.0
