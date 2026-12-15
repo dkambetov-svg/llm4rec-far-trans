@@ -1,3 +1,19 @@
+# Сборка Sigma Boys
+
+Команды выполняются из корня проекта в окружении с Typst 0.15.2 и PyMuPDF 2.2. На компьютере сборки доступен outputs/docs/bin/python. Для подготовки закрытого комплекта нужны локальные папки outputs, info и data. Для независимой проверки готового ZIP см. [REPRODUCE](REPRODUCE.md).
+
+```bash
+export PYTHONHASHSEED=0
+outputs/docs/bin/python -m submission.build
+outputs/docs/bin/python -c 'import typst; typst.compile("paper/defence.typ", output="submission/private/Sigma_Boys_defence.pdf")'
+```
+
+1. Без ссылки сборка создаёт Sigma_Boys_review.pdf для единственного review и CHECK_ONLY_without_review.zip для проверки. Этот архив нельзя сдавать. На review идёт только PDF. На слайде 3 указан Other — Recommender Systems Workshop.
+2. После review сохранить доступный преподавателю HTTPS-адрес отдельной строкой в submission/private/review_url.txt. Повторить сборку. Она создаст Sigma_Boys_final.pdf и Sigma_Boys_GSB.zip и проверит наличие URL в четвёртой странице. Проверку доступности преподавателю выполнить отдельно. Автоматической отправки нет.
+3. Внутри ZIP один predictions.csv, статья с активной ссылкой, код, инструкции, контрольные суммы и агрегаты evaluator. Для проверки архив распаковывается в отдельный каталог. Повторяются оценка B, подготовка official и воспроизведение A/B/D по локальному журналу. Сам журнал в архив не попадает. Слайды хранятся отдельно.
+
+---
+
 # Сдача Sigma Boys в GSB
 
 ## ZIP и проверка отправителем

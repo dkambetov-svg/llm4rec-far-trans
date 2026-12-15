@@ -1,0 +1,58 @@
+# Sigma Boys · FAR-Trans · GSB 433 v2
+
+Gleb Alektorov, David Kambetov and Ruslan Myagdeev. [Registered repository](https://github.com/dkambetov-svg/llm4rec-far-trans). The source snapshot included here is sufficient for the selected method. The tagged filenames below are run IDs. Run all commands from the archive root on macOS or Linux. Use a fresh directory to prevent mixing runs.
+
+## Verify the submitted file without a GPU
+
+Install the course kit under `info/data/FAR_Trans_GSB_Final_433_v2/` so that it contains protocol.json and users.txt. Place the [Glasgow ZIP](https://researchdata.gla.ac.uk/1658/1/FAR-Trans.zip) in `data/FAR-Trans.zip` or extract its four CSVs under `data/FAR-Trans/`. The starter source is checked against the kit. Use CPython 3.13.7, LF and the standard library for verification.
+
+```bash
+export PYTHONHASHSEED=0
+python3 -m shared setup
+python3 -m submission.verify
+```
+
+The second command checks the exact CSV and runs the unmodified evaluator without a method filter. The expected method is B, 433 users and 4,330 predictions, nDCG@10 **0.5166859256008466**. For a direct check use
+
+```bash
+python3 info/data/FAR_Trans_GSB_Final_433_v2/fkn_final_evaluate.py --data-dir data/FAR-Trans --predictions predictions.csv
+```
+
+The only prediction file for submission is the root CSV. The evidence folder contains aggregate outputs. In the Git working tree use `python3 -m submission.verify outputs/generative/official_B_v1/predictions.csv`. The paper's Table 2 uses one run per row. See results/EVIDENCE.md for exact scores, fallback counts, timings, CSV hashes and run revisions. The unchanged generation code is at b8eea4ba766688dff204d08170190e239bc8b999. The 17 July runs were locked at 55b6674 and B at aa68c37147c307b1c57e3d79275cbafa7ef5ac31 before official evaluation. The archive includes a source checksum list for independent verification.
+
+## Regenerate B and the A/D comparisons
+
+Use the same private environment for inputs and generation. No customer data should be uploaded to a public service. Generation dependencies were torch 2.14.1+cu130 on a Tesla T4, transformers 4.57.6, Python 3.13.18. For prompts use transformers 4.57.6, tokenizers 0.22.2, Jinja2 3.1.6. Use a CUDA-compatible torch installation. Scripts request the public Qwen/Qwen3-1.7B revision 70d244cc86ccca08cf5af4e1e306ecf908b1ad5e. No fine-tuning, private key or adapter is required for B.
+
+```bash
+export PYTHONHASHSEED=0
+python3 -m shared prepare official
+python3 -m shared.check official
+python3 -m methods.generative.prompts official --tokenizer
+mkdir -p outputs/generative/journals
+python3 methods/generative/generate.py --prompts outputs/generative/prompts/official_gen_v1.jsonl --out outputs/generative/journals/official_journal_v1.jsonl
+python3 -m methods.generative.replay official outputs/generative/journals/official_journal_v1.jsonl
+python3 -m shared score --frozen outputs/generative/official_A_v1 outputs/generative/official_B_v1 outputs/generative/official_D_v1
+```
+
+The generator chooses FP16 for T4 and BF16 on newer devices. Use T4 for the closest match. One greedy answer per user, batch one, no thinking, input limit 7,680 and output cap 512 tokens. Generation took 2,581.624 s excluding model loading, preprocessing and replay. No common end-to-end tie-break timing is claimed. Journal hashes include actual timings. Fresh GPU results may also differ across kernels. Never overwrite the original submission after regenerating. Replaying a fixed journal is deterministic and requires only the standard library. Original journals and user histories are excluded for privacy.
+
+The 34 invalid answers all retained at least one valid candidate. A used 34 full fallbacks. B and D used zero. Three policies share the same journal. The official supplied Ranker is an optional CBF example. Its parser with fallback was checked on the actual answers. We do not report an independent full inference score for that example.
+
+## Comparisons
+
+For development repeat the commands above substituting may or july for official. Generate the base controls separately for each split.
+
+```bash
+python3 -m shared baseline official popularity cbf latest_buy latest_buy_or_sell P2
+python3 -m shared prepare train1 train2 train3 train4 train5
+python3 -m methods.classical.train L_v1 train1 train2 train3 train4 train5
+python3 -m methods.classical.predict L_v1 official official_L_v1
+python3 -m shared score --frozen outputs/classical/official_popularity outputs/classical/official_cbf outputs/classical/official_latest_buy outputs/classical/official_latest_buy_or_sell outputs/classical/official_P2 outputs/classical/official_L_v1
+```
+
+L uses LightGBM 4.7.0 and NumPy on CPU. macOS also needs OpenMP. To run the post-selection information control after preparing all training and development snapshots, use `python3 -m methods.classical.matched`. Run the paired analysis on development data with `python3 -m methods.generative.analyze july outputs/generative/journals/july_journal_v1.jsonl`. Its printed case includes an answer fragment, so keep that output private.
+
+The development-only S0/S1/S5, M4 and fusion research used a separate GPU worker. Their scripts in methods/scoring_fusion require the original temporary worker setup for remote calls. They are unnecessary for generating B. Historical comparisons and adapter settings are in results/scoring_fusion. The independent all-runs audit `python3 -m paper.evidence` requires all original private run directories. Rebuilding the selected method or assessing the enclosed CSV has no such dependency.
+
+The official protocol, starter and supplied parser come from the instructor's FAR-Trans kit. No evaluation targets enter the prediction scripts. The paper describes author roles, prior work and AI assistance.
