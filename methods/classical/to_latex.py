@@ -9,7 +9,7 @@ from pathlib import Path
 HERE = Path(__file__).parent
 KEYS = {"1": "fartrans", "2": "lambdamart", "3": "lightgbm"}
 SKIP = ("Results still missing", "Credit", "References")
-WIDE = {"1", "3"}
+WIDE = {"1", "3", "3b"}
 
 
 def inline(s):
