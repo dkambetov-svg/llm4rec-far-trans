@@ -55,7 +55,7 @@ with tempfile.TemporaryDirectory(dir='/dev/shm') as tmp:
 
 def remote(mode, job):
     files = {"gpu":("lora.py","worker.py"), "fusion":("orders.py",),
-             "metrics":("metrics_worker.py",)}[mode]
+             "metrics":("metrics_worker.py",), "selection":("selection_worker.py",)}[mode]
     code = "\n".join(WORKER.with_name(f).read_text() for f in files)
     socket = Path.home()/".ssh"/"llm4rec-gleb.sock"
     if not socket.is_socket():
