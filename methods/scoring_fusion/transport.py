@@ -60,7 +60,7 @@ with tempfile.TemporaryDirectory(dir='/dev/shm') as tmp:
 
 
 def remote(mode, job):
-    files = {"status":("status_worker.py",), "paired":("paired_worker.py",), "large":("lora.py","worker.py","large_worker.py"), "robust":("robust_worker.py",), "gpu":("lora.py","worker.py"), "fusion":("orders.py",),
+    files = {"ensemble":("ensemble_worker.py",), "status":("status_worker.py",), "paired":("paired_worker.py",), "large":("lora.py","worker.py","large_worker.py"), "robust":("robust_worker.py",), "gpu":("lora.py","worker.py"), "fusion":("orders.py",),
              "metrics":("metrics_worker.py",), "selection":("selection_worker.py",)}[mode]
     code = "\n".join(WORKER.with_name(f).read_text() for f in files)
     if mode=="large":
