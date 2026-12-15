@@ -8,6 +8,7 @@
 
 - [Статья](paper/report.typ), [слайды](paper/defence.typ) и [сценарий защиты](paper/DEFENCE.md)
 - [Все основные числа и контрольные суммы](results/EVIDENCE.md), [история выбора](results/DECISIONS.md)
+- [Независимая сверка A/B/D](results/generative/official_ABD_v1.md) и [отдельный запуск Ranker преподавателя](results/generative/official_R.md) на CBF-50. У него другой пул и запрос, поэтому для проверки восстановления сравниваем A с B на P2.
 - [Воспроизведение](submission/REPRODUCE.md) и [сборка PDF и ZIP](submission/README.md)
 
 Приватные материалы в submission/private и outputs исключены из Git.
