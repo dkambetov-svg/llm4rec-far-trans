@@ -11,13 +11,13 @@ def key(seed, row, asset, domain):
     return hashlib.sha256(f"{domain}|{seed}|{row['cutoff']}|{row['user_id']}|{asset}".encode()).digest()
 
 
-def project(row, assets, variant="base"):
+def project(row, assets, variant="base", *, permutation_seed=43):
     if variant not in ("base", "labels", "rows"):
         raise ValueError("variant")
     pool = row["candidates"]
     if len(set(pool)) != 50 or len(pool) != 50:
         raise ValueError("pool")
-    seed = 43 if variant == "labels" else 42
+    seed = permutation_seed if variant == "labels" else 42
     mapping = sorted(pool, key=lambda a: key(seed, row, a, "label"))
     today = date.fromisoformat(row["cutoff"])
     last = {}
@@ -31,7 +31,7 @@ def project(row, assets, variant="base"):
             recent.append([age, mapping.index(asset) if asset in mapping else -1])
     positions = list(enumerate(pool, 1))
     if variant == "rows":
-        positions.sort(key=lambda pair: key(43, row, pair[1], "row"))
+        positions.sort(key=lambda pair: key(permutation_seed, row, pair[1], "row"))
     table = []
     for rank, asset in positions:
         card = assets[asset]
