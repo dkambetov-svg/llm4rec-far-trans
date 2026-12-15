@@ -61,7 +61,7 @@ def source(folder, meta, rows, kind, expected=None):
     return orders,src,read(folder/"failures.json")
 
 
-def combine(kind,split,run,signal,k=None,signal_sha=None,k_sha=None):
+def combine(kind,split,run,signal,k=None,signal_sha=None,k_sha=None,local=False):
     start = perf_counter()
     destination(run)
     meta,rows,_ = frozen(split)
@@ -77,7 +77,9 @@ def combine(kind,split,run,signal,k=None,signal_sha=None,k_sha=None):
     for u in rows:
         positions = {a:i for i,a in enumerate(base[u])}
         batch.append(([positions[a] for a in signals[u]], kind=="H" and u in failures))
-    result = remote("fusion",dict(kind=kind,batch=batch))
+    from .orders import calculate
+    job = dict(kind=kind,batch=batch)
+    result = calculate(job) if local else remote("fusion",job)
     orders = {}
     for u,indices in zip(rows,result["orders"],strict=True):
         check(indices,range(50),50)
@@ -98,5 +100,6 @@ if __name__ == "__main__":
     p.add_argument("--split",default="may",choices=["may","july","official"])
     p.add_argument("--k",type=Path)
     p.add_argument("--signal-sha")
+    p.add_argument("--local",action="store_true",help="Run the same CPU worker in process")
     p.add_argument("--k-sha")
     print(combine(**vars(p.parse_args())))

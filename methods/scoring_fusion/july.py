@@ -87,7 +87,7 @@ def roster(root):
     return entries,predictions,meta,rows
 
 
-def evaluate(root,times):
+def evaluate(root,times,local=False):
     entries,predictions,meta,rows=roster(root)
     stamp="July roster SHA-256 "+digest(entries)
     if stamp not in DECISIONS.read_text().splitlines():
@@ -107,7 +107,9 @@ def evaluate(root,times):
             hits=[sum(1<<i for i,a in enumerate(orders[u]) if a in truth[u]) for u in rows],
             changes=[0 if orders[u]==control[u] else 1 if set(orders[u])==set(control[u]) else 2
                      for u in rows])
-    result=remote("selection",dict(counts=[len(truth[u]) for u in rows],methods=methods,times=times))
+    from .selection_worker import select
+    job=dict(counts=[len(truth[u]) for u in rows],methods=methods,times=times)
+    result=select(job) if local else remote("selection",job)
     return dict(roster=digest(entries),comparable_times=times,result=result)
 
 
@@ -115,10 +117,11 @@ if __name__=="__main__":
     parser=argparse.ArgumentParser()
     parser.add_argument("--root",type=Path,default=OUT)
     parser.add_argument("--frozen",action="store_true")
+    parser.add_argument("--local",action="store_true")
     parser.add_argument("--times",type=Path)
     args=parser.parse_args()
     if args.frozen:
-        print(json.dumps(evaluate(args.root,read(args.times) if args.times else {}),indent=2))
+        print(json.dumps(evaluate(args.root,read(args.times) if args.times else {},local=args.local),indent=2))
     else:
         entries=roster(args.root)[0]
         print(json.dumps(entries,indent=2))
