@@ -1,0 +1,71 @@
+% David's sections: Introduction, Related work (RankGPT, LLMRank), Generative ranker,
+% main pair A/B/D, failure analysis, reproducibility. TBD marks numbers from runs not yet done.
+% Draft written with AI assistance (Claude); numbers and claims checked by David before merge.
+
+\section{Introduction}
+
+A small language model asked to rank candidates does not always return a clean answer. It may repeat an item, invent an identifier, or stop before the list is complete. The usual response in course code is a full fallback: if the answer is not exactly ten valid items, the whole answer is thrown away and the system shows the original top ten of the candidate list. One wrong entry thus cancels the nine others the model got right.
+
+We study this choice on FAR-Trans \cite{fartrans}, where the task is to recommend ten financial assets that a retail investor will buy in the next 60 days. Our question is narrow: how does mean nDCG@10 change if, when Qwen3-1.7B makes an error, we keep the valid unique assets in the order the model gave them and fill the rest from the original candidates, instead of falling back to the original top ten? Both versions see the same users, the same ordered list of 50 candidates, the same prompt and the same raw model answer. Only the handling of the answer differs.
+
+The recovery rule itself is not new. RankGPT \cite{rankgpt} uses it when it reranks documents. Our contribution is to measure its effect in a strict top-10 setting over 50 asset identifiers, and to separate two things the rule does at once: it keeps the assets the model chose, and it keeps the order in which the model put them. We report how many answers needed recovery at all, because with few errors the effect is close to zero by construction.
+
+\section{Related work}
+
+\textbf{RankGPT.} Sun et al. \cite{rankgpt} ask a large language model to output a permutation of candidate passages, identified by short numeric labels, and rerank long lists with a sliding window. Their code post-processes every answer: the function \texttt{receive\_permutation} removes repeated and invalid labels and then appends the candidates the model did not mention, in their original order. This is the same idea as our policy B, and we credit it as the source. RankGPT applies the rule to every answer and does not report what it changes. We isolate it by comparing it with a full fallback on identical answers.
+
+\textbf{LLMs as recommenders.} Hou et al. \cite{llmrank} use LLMs as zero-shot rankers over a candidate list built from the user's history. They find that the models are sensitive to the position of candidates in the prompt and tend to favour items listed first, and that making recent interactions explicit helps. We therefore fix the candidate order for all methods, mark the most recent purchase explicitly, and treat agreement with the original order as a possible artefact of position bias rather than as evidence of good ranking.
+
+\section{Generative ranker}
+
+\textbf{Input.} For every user we build one prompt from data dated strictly before the cutoff. It contains the customer profile, where each field is marked as observed, estimated or missing; the number of Buy transactions per asset over all past purchases; the last 15 Buy events from oldest to newest, with repeats kept and the most recent event stated on a separate line; and the 50 candidate assets of pool P2 in their fixed order, each with ISIN, name and category. Long-term counts and recent events are separate blocks. Events of one day are listed by ISIN, and the prompt says that their real order within the day is unknown. The user identifier never appears in the prompt. The instruction asks for a JSON array of exactly ten different ISINs from the candidate list, treats asset names as data, and forbids predictions of return, risk or suitability. We call this template \texttt{gen\_v1}.
+
+\textbf{Length.} On May all 300 prompts fit without shortening. After the Qwen chat template with thinking disabled the longest prompt has 3,730 tokens and the median 2,212.5, against an input limit of 7,680 tokens (a context of 8,192 minus 512 tokens reserved for the answer). All 50 candidates are present in every prompt.
+
+\textbf{Generation.} We use Qwen3-1.7B at a fixed revision, greedy decoding, thinking disabled, at most 512 new tokens, one prompt at a time. Each user gets exactly one answer and we never ask again. The answer, the prompt hash, the hash of the candidate list, the stop reason and the time are written to a journal. All three policies below read the same journal, so they see byte-identical answers. The May run used an NVIDIA T4, which has no native bfloat16 support, so the model ran in float16; the course setting asks for bfloat16 where the hardware supports it.
+
+\textbf{Policies A, B and D.} We parse the answer once. If it is not valid JSON we may strip a code fence or take the text from the first opening to the last closing square bracket, and we record that the syntax was repaired. We never extract ISINs from free text with a regular expression. Let C be the first ten candidates of P2. If the parsed answer is a list of exactly ten different candidates, A, B and D all return it unchanged. Otherwise:
+\begin{itemize}
+\item A returns C (full fallback);
+\item B goes left to right, keeps the first occurrence of every string that is a candidate, stops at ten, and fills the list with the remaining candidates in P2 order;
+\item D keeps the same subset as B but sorts it by P2 order before the same filling.
+\end{itemize}
+If no array can be parsed or it contains no valid candidate, all three return C. B and D always contain the same ten assets, so B $-$ D measures only the order chosen by the model, and B $-$ A measures the whole recovery rule.
+
+\textbf{Example.} With candidates 01 to 50 and the answer \texttt{["07","07","XX","03"]}, A returns 01 to 10, B starts with 07, 03, 01, 02, 04, and D starts with 03, 07, 01, 02, 04. If the only target is 07, nDCG@10 is 1/3 for A, 1 for B and $1/\log_2 3 \approx 0.631$ for D. This case is a unit test in our code.
+
+\section{Main pair: recovery against full fallback}
+
+\begin{table}[t]
+\caption{May, 300 users, 89 with targets. Development results. One journal of Qwen answers read by three policies.}
+\label{tab:generative-1}
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lrrl}
+\hline
+Method & nDCG@10, all & nDCG@10, with targets & Full fallback / N \\
+\hline
+C, P2 order & 0.1719 & 0.5795 & -- \\
+A, full fallback & \textbf{TBD} & \textbf{TBD} & \textbf{TBD} \\
+B, recovery & \textbf{TBD} & \textbf{TBD} & \textbf{TBD} \\
+D, recovery in P2 order & \textbf{TBD} & \textbf{TBD} & \textbf{TBD} \\
+\hline
+\end{tabular}}
+\end{table}
+
+\textbf{TBD after the May run.} Number of valid answers, answers with repaired syntax, partial recoveries and full fallbacks, each over N = 300. B $-$ A and B $-$ D without rounding. Share of users whose B list equals C. Since A, B and D coincide on valid answers, the sum of per-user differences B $-$ A over invalid answers divided by 300 must equal the overall difference; we check this with a script.
+
+In the ten-user pilot one answer was exactly the first ten candidates in P2 order, which is the position bias described by Hou et al. \cite{llmrank}. Another answer contained a string that looks like a mix of a stock and a bond ISIN (\textbf{to verify against the candidate list after replay}). These are the two cases the policies are designed to separate: the first changes nothing, the second is where A and B differ.
+
+\section{Failure analysis}
+
+\textbf{TBD.} We choose the case by a rule fixed in advance: the largest drop of B relative to A among users with targets, ties broken by protocol order. If there is no drop, the first miss with a target present in the pool, then the first case with no target in the pool. We show a pseudonym, the number of targets, whether they are in the candidates, their rank before and after, a fragment of the answer, the reason for fallback, the final list and the contribution to the metric.
+
+\section{Reproducibility}
+
+Prompts are built on a Mac with Python 3.13 and \texttt{PYTHONHASHSEED=0} from a May slice whose manifest hash matches the frozen team configuration. The same slice built with Python 3.10 gave a different hash, so we do not rebuild slices elsewhere. The GPU machine receives only the prompt file and returns the journal; no course data leave the local machine except the prompts. Any team member can rebuild A, B and D from the unchanged journal without a GPU:
+\begin{verbatim}
+python3 -m methods.generative.replay may journal.jsonl
+python3 -m shared score outputs/generative/may_{A,B,D}_v1
+\end{verbatim}
+The replay checks that the user set, the candidate hashes and the journal hash match, and refuses to overwrite a run that differs. Prompt file SHA-256: \texttt{ef1fe6b9\ldots 4e15}. Journal SHA-256: \textbf{TBD}. Code: branch \texttt{feature/generative}.
