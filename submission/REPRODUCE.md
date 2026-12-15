@@ -1,6 +1,6 @@
 # Sigma Boys · FAR-Trans · GSB 433 v2
 
-Gleb Alektorov, David Kambetov and Ruslan Myagdeev. [Registered repository](https://github.com/dkambetov-svg/llm4rec-far-trans). The source snapshot included here is sufficient for the selected method. The tagged filenames below are run IDs. Run all commands from the archive root on macOS or Linux. Use a fresh directory to prevent mixing runs.
+Gleb Alektorov, David Kambetov and Ruslan Myagdeev. [Registered repository](https://github.com/dkambetov-svg/llm4rec-far-trans). The source snapshot included here is sufficient for the selected method. The row identifiers in results/EVIDENCE.md are run IDs. Run all commands from the archive root on macOS or Linux. Use a fresh directory to prevent mixing runs.
 
 ## Verify the submitted file without a GPU
 
@@ -18,7 +18,11 @@ The second command checks the exact CSV and runs the unmodified evaluator withou
 python3 info/data/FAR_Trans_GSB_Final_433_v2/fkn_final_evaluate.py --data-dir data/FAR-Trans --predictions predictions.csv
 ```
 
-The only prediction file for submission is the root CSV. The evidence folder contains aggregate outputs. In the Git working tree use `python3 -m submission.verify outputs/generative/official_B_v1/predictions.csv`. The paper's Table 2 uses one run per row. See results/EVIDENCE.md for exact scores, fallback counts, timings, CSV hashes and run revisions. The unchanged generation code is at b8eea4ba766688dff204d08170190e239bc8b999. The 17 July runs were locked at 55b6674 and B at aa68c37147c307b1c57e3d79275cbafa7ef5ac31 before official evaluation. The archive includes a source checksum list for independent verification.
+The only prediction file for submission is the root CSV. The evidence folder contains aggregate outputs. In the Git working tree use `python3 -m submission.verify outputs/generative/official_B_v1/predictions.csv`. The paper's Table 2 uses one run per row. See results/EVIDENCE.md for exact scores, fallback counts, timings, CSV hashes and run revisions. Prompts and generation used 915e82b9d4ac9b7f37888cbf4786373562933a6a. The replay manifests record b8eea4ba766688dff204d08170190e239bc8b999. Both revisions contain byte-identical prompts.py, generate.py, recovery.py and replay.py. The main PDF links to the latter. The 17 July runs were locked at 55b6674 and B at aa68c37147c307b1c57e3d79275cbafa7ef5ac31 before official evaluation. The archive includes a source checksum list for independent verification.
+
+## Trace Table 2
+
+The file evidence/official_B_v1.json is the evaluator record for the root CSV. Each remaining Table 2 row has its own evaluator record under evidence. Original comparison CSVs stay private. Each run ID maps to outputs/ROLE/RUN/predictions.csv. A, B and D use the generative role. The rest use classical. C is official_P2. The exact nine prediction hashes and the historical code revisions are in results/EVIDENCE.md. The complete reference setup and prediction provenance are in evidence/provenance.json. The 17-run July roster and the frozen five-way selection can be checked against evidence/july_selection.json. The paired bootstrap is development-only. No individual GSB targets are included.
 
 ## Regenerate B and the A/D comparisons
 
@@ -41,7 +45,7 @@ The 34 invalid answers all retained at least one valid candidate. A used 34 full
 
 ## Comparisons
 
-For development repeat the commands above substituting may or july for official. Generate the base controls separately for each split.
+For development repeat the generation commands above substituting may or july for official. Generate the base controls separately for each split, adding P0 and P1 after P2 for development. Run the following in a fresh output directory with the official snapshot prepared. The train and predict steps need the CPU libraries listed below.
 
 ```bash
 python3 -m shared baseline official popularity cbf latest_buy latest_buy_or_sell P2
@@ -51,7 +55,7 @@ python3 -m methods.classical.predict L_v1 official official_L_v1
 python3 -m shared score --frozen outputs/classical/official_popularity outputs/classical/official_cbf outputs/classical/official_latest_buy outputs/classical/official_latest_buy_or_sell outputs/classical/official_P2 outputs/classical/official_L_v1
 ```
 
-L uses LightGBM 4.7.0 and NumPy on CPU. macOS also needs OpenMP. To run the post-selection information control after preparing all training and development snapshots, use `python3 -m methods.classical.matched`. Run the paired analysis on development data with `python3 -m methods.generative.analyze july outputs/generative/journals/july_journal_v1.jsonl`. Its printed case includes an answer fragment, so keep that output private.
+The independently repeated L run used Python 3.12.8 with LightGBM 4.7.0 and NumPy 2.5.5 on CPU. macOS also needs OpenMP. To run the post-selection information control after preparing all training and development snapshots, use `python3 -m methods.classical.matched`. Run the paired analysis on development data with `python3 -m methods.generative.analyze july outputs/generative/journals/july_journal_v1.jsonl`. Its printed case includes an answer fragment, so keep that output private.
 
 The development-only S0/S1/S5, M4 and fusion research used a separate GPU worker. Their scripts in methods/scoring_fusion require the original temporary worker setup for remote calls. They are unnecessary for generating B. Historical comparisons and adapter settings are in results/scoring_fusion. The independent all-runs audit `python3 -m paper.evidence` requires all original private run directories. Rebuilding the selected method or assessing the enclosed CSV has no such dependency.
 

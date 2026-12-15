@@ -2,6 +2,8 @@
 
 C = P2. Times are recorded generation seconds with different boundaries. A/B/D share a single pass. Matched is post hoc and development only. GSB rows come from the unmodified evaluator, development from the course metric. Git IDs identify recorded revisions, including runs with working-tree edits.
 
+May and July share 142 users. Both exclude the official roster.
+
 
 ## may
 
@@ -26,6 +28,7 @@ C = P2. Times are recorded generation seconds with different boundaries. A/B/D s
 | may_M4_v1 | 0.13299256007209903 | 0.4482895283329181 | 0 | 48.5261 | 3f110786b0 | f254209a14656ac314c67c5b053aa91f37e58ff296aea199746544bfe2346def |
 | may_matched_v1 | 0.17168914098354154 | 0.5787274415175558 | 0 | 0.1877 | aa68c37147 | 3271179b890daf45f37c1bfd9f44bfe1760c5c1958f0c13e0180c0c9e1e91886 |
 
+Duplicates only / out of pool only / both / no array = 9 / 16 / 0 / 2.
 Course parser + fallback reproduced A on all 300 responses. Invalid 27, fully discarded by B 3.
 
 | Pair | Δ all | Lists changed | Sets changed |
@@ -62,6 +65,7 @@ B−A wins / losses / ties 4 / 0 / 296. User bootstrap 95% [0.000014000, 0.00056
 | july_M4_v1 | 0.13836130901969246 | 0.4883340318342087 | 0 | 46.3678 | c779b9ac64 | 7365689d4d13949506a838f0258f3e05a81c5622c4e6185d818ffff95aeed22e |
 | july_matched_v1 | 0.16427402402857663 | 0.5797906730420352 | 0 | 0.1545 | aa68c37147 | c97a868c9f7f9ef2cd917db75138d97e492e05cd43389e22d2f2194b5ff54ff0 |
 
+Duplicates only / out of pool only / both / no array = 11 / 19 / 2 / 1.
 Course parser + fallback reproduced A on all 300 responses. Invalid 33, fully discarded by B 1.
 
 | Pair | Δ all | Lists changed | Sets changed |
@@ -89,6 +93,7 @@ B−A wins / losses / ties 2 / 1 / 297. User bootstrap 95% [-0.000027054, 0.0012
 | official_B_v1 | 0.5166859256008466 | 0.5166859256008466 | 0 | 2581.6241 | b8eea4ba76 | 37fb4414261c0d6ebe45c0211a77e78898f459072eb47b046fb9394d902b016a |
 | official_D_v1 | 0.5173001655978031 | 0.5173001655978031 | 0 | 2581.6241 | b8eea4ba76 | e296a9a4887b94dbdb4decfcb2d0bd5ae2f9ef898879f0bbac6a8af60cb76fa8 |
 
+Duplicates only / out of pool only / both / no array = 21 / 10 / 3 / 0.
 Course parser + fallback reproduced A on all 433 responses. Invalid 34, fully discarded by B 0.
 
 | Pair | Δ all | Lists changed | Sets changed |

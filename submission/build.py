@@ -14,6 +14,8 @@ import typst
 import pymupdf
 from shared.protocol import OUT, DATA, KIT, sha
 from submission.verify import verify_file
+from submission.check_paper import validate_tables
+from submission.provenance import receipts
 
 PRIVATE = Path("submission/private")
 SOURCE = OUT/"generative/official_B_v1/predictions.csv"
@@ -30,28 +32,29 @@ def package(review=""):
     dest=PRIVATE/("Sigma_Boys_GSB.zip" if review else "CHECK_ONLY_without_review.zip")
     pdf=typst.compile("paper/report.typ",sys_inputs={"review":review})
     with pymupdf.open(stream=pdf,filetype="pdf") as doc:
-        links=[link.get("uri") for page in doc for link in page.get_links()]
+        links=[link.get('uri') for link in doc[-1].get_links()]
         if len(doc)!=4 or (review and review not in links) or "0.516686" not in doc[-1].get_text():
             raise ValueError("Check paper pagination, result and review link")
-        for line in Path("results/EVIDENCE.md").read_text().splitlines():
-            if line.startswith(("| may_", "| july_", "| official_")):
-                _,run,all_users,buyers,*_=line.split("|")
-                page=doc[3 if "official_" in run else 2].get_text()
-                for value in ([all_users,buyers] if "july_" in run else [all_users]):
-                    if f"{float(value):.6f}" not in page:
-                        raise ValueError(f"Missing rounded paper score for {run}")
+        validate_tables(doc)
     result=verify_file(SOURCE)
     if result!=json.loads((SOURCE.parent/"evaluator.json").read_text()):
         raise ValueError("Evaluator result differs")
+    evidence = subprocess.check_output([sys.executable,"-m","paper.evidence"],
+                                       env=dict(os.environ,PYTHONHASHSEED="0"))
+    if evidence!=Path("results/EVIDENCE.md").read_bytes():
+        raise ValueError("Stale run evidence")
     files={"report.pdf":pdf, "predictions.csv":SOURCE.read_bytes(),
            "README.md":Path("submission/REPRODUCE.md").read_bytes()}
+    files.update(receipts())
     paths=["project/far-trans/starter.py","submission/verify.py","paper/report.typ",
            "paper/evidence.py","configs/windows.json","configs/official.json","configs/frozen.json",
            "results/EVIDENCE.md","results/scoring_fusion/extended_results.md",
-           "results/scoring_fusion/may_S1_v1.md","methods/classical/requirements.txt"]
-    for folder in ["shared","methods/generative","methods/classical","methods/scoring_fusion"]:
-        paths += [p.as_posix() for p in sorted(Path(folder).glob("*.py")) if p.name!="to_latex.py"]
-    for name in paths:
+           "results/scoring_fusion/permutations.md","results/scoring_fusion/may_S1_v1.md","methods/classical/requirements.txt"]
+    sources = Path("submission/source_files.txt").read_text().splitlines()
+    if any(not re.fullmatch(r"(?:shared|methods/(?:generative|classical|scoring_fusion))/[a-z0-9_]+[.]py",name)
+           for name in sources):
+        raise ValueError("Invalid source allowlist")
+    for name in paths + sources:
         path=Path(name)
         data=path.read_bytes()
         if path.is_symlink() or re.search(rb"(?i)(/Users/|BEGIN [A-Z ]*PRIVATE KEY|github_pat_|ghp_[A-Za-z0-9]{20}|hf_[A-Za-z0-9]{20}|AKIA[A-Z0-9]{16}|https?://[^/\s]+:[^/\s]+@)",data):

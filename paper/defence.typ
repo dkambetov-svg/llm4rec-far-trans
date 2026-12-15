@@ -13,7 +13,7 @@
 #let stat(a,b) = [#text(weight:"bold",size:40pt,fill:green,a) #linebreak() #text(size:17pt,b)]
 #let item(a,b) = grid(columns:(18%,1fr),gutter:12pt,text(fill:green,weight:"bold",a),b)
 #v(20pt)
-#text(size:39pt,weight:"bold")[Should a single bad identifier invalidate an entire recommendation list?]
+#text(size:39pt,weight:"bold")[Does partial recovery improve invalid recommendation lists?]
 #v(13pt)
 Recovering invalid top-ten rankings from Qwen3-1.7B
 #v(14pt)
@@ -33,7 +33,7 @@ The recovery idea comes from RankGPT. We test it for ten-of-fifty asset recommen
 #title[We selected the method before viewing GSB]
 #item("History",[Buy counts and recent events strictly before each cutoff. Retrieve up to 20 past assets by decayed frequency, then fill to 50 by content similarity.])
 #item("May",[89 buyers / 300 users. Choose the pool, screen direct scores and rank fusion. The strongest May hybrid combined LambdaRank and Qwen3-4B.])
-#item("July",[85 buyers / 300 users. Lock 17 runs. B led five eligible LLM methods at 0.166431, just above fusion F at 0.166410. LambdaRank reached 0.168403.])
+#item("July",[85 buyers / 300 users, 142 users shared with May. We locked 17 runs. B led five eligible LLM methods at 0.166431, just above fusion F at 0.166410. LambdaRank reached 0.168403.])
 #banner[*September–October 2021*   All 433 official users bought at least three eligible assets. This selection prevents direct score comparisons with July.]
 #pagebreak()
 #title[Recovery eliminated fallback but lowered quality]
@@ -71,7 +71,7 @@ July case with the largest B−A loss. Numbers stand for initial candidate posit
 #banner[The fill restores asset 9 at rank ten. Both lists contain the same ten assets. Two more purchases were outside the pool and could never be recovered.]
 #pagebreak()
 #title[How to verify the result]
-#item("C1",[Compare A and B in Table 2. A reproduces the course parser on our answers. D checks order. C tests whether reranking beat retrieval.])
+#item("C1",[Compare A and B in Table 2. A reproduces the course fallback on our answers. The optional CBF Ranker would change the inputs. D checks order. C tests whether reranking beat retrieval.])
 #item("C2",[Run #raw("python3 -m submission.verify") with the course kit. It checks the original B file, all 4,330 predictions and the official evaluator.])
 #item("Record",[July lock 55b6674   ·   B selection aa68c37 \
 CSV SHA-256 starts 37fb4414261c0d6e \

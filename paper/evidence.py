@@ -5,7 +5,7 @@ from pathlib import Path
 from shared.protocol import KIT, OUT, digest, sha
 from shared.runs import inspect_run, load_csv, read, validate, diagnostics
 from methods.scoring_fusion.july import ALL, CLASSIC, location, frozen
-from methods.generative.recovery import recover
+from methods.generative.recovery import parse_array, recover
 from methods.generative.prompts import REVISION, build, sha_text
 from methods.generative.analyze import bootstrap
 
@@ -23,6 +23,8 @@ def evidence(split):
     meta,rows,assets = frozen(split)
     journals = OUT/"generative"/"journals"/f"{split}_journal_v1.jsonl"
     policies = {}
+    errors = [0,0,0,0]
+    settings = set()
     for line in journals.read_text().splitlines():
         e = json.loads(line)
         u = e["user_id"]
@@ -30,7 +32,18 @@ def evidence(split):
         check(u not in policies and digest(pool)==e["candidates_sha256"],"journal")
         check(e["prompt_sha256"]==sha_text(build(rows[u],assets,e["truncation_level"]))
               and e["settings"]["resolved_revision"]==REVISION, "prompt or model")
+        settings.add(json.dumps(e["settings"],sort_keys=True))
+        check(e["input_tokens"] + 512 <= 8192 and e["truncation_level"]==0, "input budget")
         result = recover(e["response"],pool)
+        if not result["valid"]:
+            a,_ = parse_array(e["response"])
+            if a is None:
+                errors[3] += 1
+            else:
+                check(len(a)==10 and all(isinstance(x,str) for x in a), "unexpected error category")
+                duplicate = len(set(a))!=len(a)
+                outside = bool(set(a)-set(pool))
+                errors[2 if duplicate and outside else 0 if duplicate else 1] += 1
         try:
             a,_ = parse_ranking(e["response"],set(pool))
         except ValueError:
@@ -38,6 +51,11 @@ def evidence(split):
         check(a==result["A"],"course parser")
         policies[u] = result
     check(rows.keys()==policies.keys(),"incomplete")
+    check(len(settings)==1,"mixed settings")
+    config=json.loads(next(iter(settings)))
+    check(config["dtype"]=="float16" and config["gpu"]=="Tesla T4"
+          and config["batch_size"]==1 and config["max_new_tokens"]==512
+          and not config["do_sample"] and not config["enable_thinking"],"unexpected generation settings")
     if not official:
         path = OUT/"slices"/split/"labels.json"
         check(sha(path)==meta["files"]["labels.json"],"labels")
@@ -75,6 +93,7 @@ def evidence(split):
               f"{m['git'][:10]} | {sha(csv)} |")
     print()
     invalid = [u for u in rows if not policies[u]["valid"]]
+    print("Duplicates only / out of pool only / both / no array = "+" / ".join(map(str,errors))+".")
     print(f"Course parser + fallback reproduced A on all {len(rows)} responses. "
           f"Invalid {len(invalid)}, fully discarded by B {sum(policies[u]['retained']==0 for u in invalid)}.")
     print("\n| Pair | Δ all | Lists changed | Sets changed |\n|---|---:|---:|---:|")
@@ -98,6 +117,9 @@ if __name__=="__main__":
           "A/B/D share a single pass. Matched is post hoc and development only. "
           "GSB rows come from the unmodified evaluator, development from the course metric. "
           "Git IDs identify recorded revisions, including runs with working-tree edits.\n")
+    may,july,official = [set(frozen(s)[1]) for s in ("may","july","official")]
+    check(not (may|july)&official,"official overlap")
+    print(f"May and July share {len(may&july)} users. Both exclude the official roster.\n")
     for split in ("may","july","official"):
         print(f"\n## {split}\n\n| Run | All | Buyers | Fallbacks | Seconds | Git | SHA-256 CSV |")
         print("|---|---:|---:|---:|---:|---|---|")
