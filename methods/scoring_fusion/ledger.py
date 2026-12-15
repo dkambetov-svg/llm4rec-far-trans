@@ -49,7 +49,7 @@ def ledger():
                 raise ValueError("coverage")
             if abs(metrics["ndcg_at_10"]-paired["score"])>1e-14:
                 raise ValueError("nDCG")
-            weights=d.get("adapter_sha",d["revision"]) if f==direct else "—"
+            weights=d.get("adapter_sha",d["revision"]) if f==direct and name!="V0" else "—"
             files.append(f'| {f.name} | {m["git"][:8]}{"*" if m["dirty"] else ""} | `{metrics["predictions_sha256"]}` | `{src["order_sha256"]}` | {weights} |')
         x=read(direct/"remote_metrics.json")["ndcg_at_10"]
         r=read(hybrid/"paired_L.json")
@@ -64,9 +64,13 @@ def ledger():
                 raise ValueError("adapter mismatch")
         if name!="V0" and sha(ROOT/"artifacts"/direct.name/"raw.json")!=d["raw_sha"]:
             raise ValueError("raw SHA")
+        if name=="V0":
+            hardware.append("| V0 | TF-IDF | 0 | 0 | совместно с V | — |")
+            continue
         hardware.append(f'| {name} | {t["params"]} | {stats.get("trainable",0)} | {stats.get("train_s",0):.2f} | {t.get("compute_s",t.get("inference_s")):.2f} | {t["peak_bytes"]} |')
     if pending:
         lines.extend(["","Нет полной парной сверки для "+", ".join(pending)+"."])
+    files.extend(["","Звёздочка означает dirty=true в манифесте. В процессе запусков в корне появился посторонний неотслеживаемый image.png. Он не использовался и в Git не добавлялся. Точное состояние всех незакоммиченных файлов задним числом восстановить нельзя. Для повторения использовать зафиксированные исходники, SHA входов и адаптеров."])
     return "\n".join(lines+hardware+files)+"\n"
 
 

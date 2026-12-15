@@ -4,6 +4,8 @@
 
 [Общий запуск](../../shared/README.md) · [Модели и LoRA](MODELS.md) · [Журнал](../../results/scoring_fusion/README.md) · [Решения](../../results/DECISIONS.md)
 
+**Итог расширенной серии.** На мае выбраны S5 и H(L,M4 BF16). [Результаты](../../results/scoring_fusion/extended_results.md) · [Июльские прогнозы](../../results/scoring_fusion/july_predictions.md). Варианты S0 и S1 остаются контролями.
+
 ## 1. Рабочий режим
 
 [Запуск и проверка](RUN.md) · [Результаты мая](../../results/scoring_fusion/README.md) · [Текст для статьи](PAPER.md)
