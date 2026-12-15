@@ -49,7 +49,7 @@ The recovery idea comes from RankGPT. We test it for ten-of-fifty asset recommen
  [D · retained block sorted],[0.517300],
  [LambdaRank L],[0.534989])],
  [#text(size:30pt,fill:green,weight:"bold")[399 / 433] \
- Valid responses. All policies agree.
+ Valid raw responses. All three policies delivered 433 valid lists.
 
  *33* lists changed between A and B. Only *16* changed membership.
 

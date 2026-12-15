@@ -29,13 +29,13 @@
 #v(3pt)
 *Gleb Alektorov  ·  David Kambetov  ·  Ruslan Myagdeev*
 #v(3pt)
-#note[*Abstract.* A language model can repeat an asset identifier even when the rest of its recommendations are usable. We replay one Qwen3-1.7B answer per investor under three policies. On the 433 official GSB users, partial recovery eliminated 34 full fallbacks but reduced mean nDCG\@10 from 0.516948 to 0.516686. Putting retained items in candidate order scored 0.517300. Keeping the model's order erased the small gain from recovery in candidate order. The original candidate order scored 0.519278 and a learned classical ranker reached 0.534989. These results separate output validity from purchase-ranking quality.]
+#note[*Abstract.* Should a recommender discard an entire ranking when a language model repeats an asset? We replay the same Qwen3-1.7B answers under three policies. On 433 GSB users, 399 raw answers were valid. All policies returned 433 valid final lists. Recovery cut full fallbacks from 34 to zero, yet mean nDCG\@10 fell from 0.516948 to 0.516686. Sorting retained items by candidate rank scored 0.517300. The original candidate order beat all three at 0.519278. Counting fallbacks alone would favor an unnecessary intervention.]
 == 1   Research question and prior work
 When Qwen produces an invalid list, how does retaining valid unique assets in model order and filling the gaps change mean nDCG\@10 relative to full fallback on the GSB cohort? We replay identical raw answers and require a parsed array for recovery.
 
-RankGPT removes duplicate and invalid passage indices and appends missing indices in input order [1]. That document-ranking procedure leaves open whether partial recovery can beat a strong purchase-based fallback. We test this in a ten-of-fifty task with financial identifiers and isolate the effect of ordering the retained subset. Hou et al. [2] report sensitivity to candidate order and recency cues. We fix both, including the timestamp convention. Agreement with the initial ranking alone cannot identify position bias.
+RankGPT removes duplicate and invalid passage indices and appends missing indices in input order [1]. We test this known rule against a strong purchase-based fallback and isolate the effect of retained order. Hou et al. [2] report sensitivity to candidate order and recency cues. Our fixed-order replay cannot measure position bias. LlamaRec [6] scores candidate labels directly. Such scoring or decoding restricted to unused candidates could prevent identifier errors. Our question concerns recovery after unconstrained generation.
 == 2   Protocol and information boundary
-FAR-Trans [3] records retail investment transactions. For a cutoff $t$, each target is a distinct eligible asset bought in the 60 days starting at $t$. Repeats count. The course pipeline drops exact duplicates and reconstructed positions with negative transaction IDs (38,019 rows). We use only prior events, as-of metadata and assets with a positive close before $t$. Calendar dates do not reveal within-day order.
+The original FAR-Trans benchmark [3] uses six months and removes repeated acquisitions from test. Our course protocol instead counts distinct eligible assets bought in the 60 days starting at cutoff $t$, including repeats. Scores are not interchangeable. We discard duplicate rows and reconstructed positions with negative transaction IDs (38,019 rows). Inputs use earlier events and as-of metadata. Eligible assets require a positive closing price before $t$.
 
 We sum $1 / log_2 (r+1)$ for hits at ranks $r=1,...,10$ and divide by the ideal sum for up to ten targets, including those outside retrieval. Empty targets score zero. The primary metric averages over everyone. Each development cohort takes 300 warm users in fixed hash order with a buy during the prior three months, excluding the official roster and a 100-user teaching sample defined on 1 June. These later rosters can affect who enters May, but never enter ranking features. May and July share 142 users, so these checks are dependent.
 #tab((1fr,auto,auto,auto,auto),(3,),
@@ -43,9 +43,9 @@ We sum $1 / log_2 (r+1)$ for hits at ranks $r=1,...,10$ and divide by the ideal 
  [1 May],[300],[89],[764],[Development],
  [1 July],[300],[85],[774],[Selection],
  [1 September],[433],[433],[785],[Official GSB])
-The official list requires a June–August purchase and at least three distinct eligible purchases during 1 September–30 October. This future-conditioned cohort changes the denominator and purchase mix. Scores across windows are not directly comparable. We never use cohort membership as a feature.
+Official users bought in June–August and acquired at least three eligible assets during 1 September–30 October. This future-conditioned selection precludes direct score comparisons across windows.
 == What can recovery change?
-Valid lists contribute zero. The overall difference equals the invalid fraction times the mean difference on invalid responses. Even an invalid response can leave the list unchanged. We measure list changes on every split and individual score changes on development only.
+A and B agree on valid answers. The overall difference equals the invalid fraction times the mean difference on invalid responses. We count list changes on every split and individual score changes on development only.
 #pagebreak()
 = 3   From purchase histories to ranked lists
 == Retrieval and the classical controls
@@ -87,14 +87,14 @@ F combines P2 with B and H combines L with M4. For one-based ranks, the score is
 [S1 · 1,024 groups],[0.167263],[0.166522],[0.587726],
 [M4 · frozen],[0.132993],[0.138361],[0.488334],
 [Matched LambdaRank · post hoc],[0.171689],[0.164274],[0.579791])
-*Selection.* May favored S5 among direct scorers and H among hybrids. H gained 0.002764 over L in May (paired 95% interval −0.001203 to 0.007531) and lost 0.002637 in July. We locked 17 July runs before scoring. Within our Ranker track we chose the highest unrounded all-user mean among five LLM variants that changed at least one control list. B led by 0.0000207 over F. S1 scored higher but was a diagnostic, as was D. Only May's chosen direct scorer S5 advanced. L won the classical comparison. We fixed B before opening GSB. July is selection data, so its tiny margin carries no claim of generalization.
+*Selection.* H gained 0.002764 over L in May (paired 95% interval −0.001203 to 0.007531) and lost 0.002637 in July. We locked 17 July runs before scoring. B led five eligible LLM methods by 0.0000207 over F on unrounded all-user means. S1 scored higher but was a diagnostic, as was D. Only May’s chosen direct scorer S5 advanced. L won the classical comparison. We fixed B before opening GSB.
 
 *Information control.* L sees sales and other buyers. To check a classical model with the same available inputs as the prompt, we also trained LambdaRank on P2 position, buy counts, recent dates, profile values and status, and token overlap from names and attributes. It uses the same historical supervision as L. This post-selection development check cannot attribute the small gap to model architecture.
 == How many users drive the effect?
-May had 27 invalid answers, 24 recoverable. B improved four scores and hurt none. July had 33 invalid answers, 32 recoverable. Two scores rose and one fell. B and D tied per user on both splits. With 10,000 paired user resamples (seed 42), descriptive 95% intervals for B−A were [0.000014, 0.000563] and [−0.000027, 0.001205]. Dropping the largest absolute change from each sample left +0.000149 and +0.000023. These intervals omit model selection, training and time variation.
+May had 27 invalid answers, 24 recoverable. Of 23 lists changed by B versus A, four scores rose and 19 tied. In July, 32 of 33 errors were recoverable. Of 26 changed lists, two improved, 23 tied and one fell. B and D tied per user on both splits. With 10,000 paired user resamples (seed 42), descriptive 95% intervals for B−A were [0.000014, 0.000563] and [−0.000027, 0.001205]. Dropping the largest absolute change from each sample left +0.000149 and +0.000023. These intervals omit model selection, training and time variation.
 #note[*A traceable failure.* The largest July drop had five targets. P2 contained three, at ranks 2, 5 and 9. Qwen returned positions 1–8, 3, 10. A restored the first ten. B kept position 10 and filled position 9 last. The hit moved from ninth to tenth, lowering nDCG from 0.447289 to 0.443231. Both lists contained exactly the same assets. The other two targets were unreachable.]
 
-*Counterexample.* In May, we selected the first invalid response with a reachable target and imperfect nDCG. Its only target was at rank six. Retaining seven unique items and filling three moved it to fifth. The score rose from 0.356207 to 0.386853. Both examples follow the case selection rule in the analysis code.
+*Post-review diagnostic.* We sorted all ten items of B by P2 rank on invalid answers only. Removing the retained block’s priority reduced the development mean relative to D to 0.171760 in May and 0.166177 in July. In July A, B and D each hit 104 repeat and five new targets. This exploratory comparison did not affect selection or official evaluation.
 #pagebreak()
 = 5   Official results and implications
 #small[*Table 2.* GSB v2, 433 users, 1 September 2021 cutoff. Each row uses a separate one-method file and the course evaluator. The main comparison is A versus B. All users have purchases.]
@@ -109,18 +109,22 @@ May had 27 invalid answers, 24 recoverable. B improved four scores and hurt none
 [A · discard invalid lists],[P2],[0.516948],[34 / 433],
 [*B · selected method*],[P2],[*0.516686*],[0 / 433],
 [D · reorder retained items],[P2],[0.517300],[0 / 433])
-*Answer.* Recovery reduced nDCG by 0.000262. All 34 invalid answers retained at least one asset. B changed 33 top tens relative to A and changed membership in only 16. Of the 34 errors, 21 involved only duplicates, 10 only out-of-pool entries and three both. All 433 responses parsed as ten-element arrays. The 399 valid answers contribute zero to B−A. Thus the mean change among invalid responses is $433/34$ times the overall change, or −0.00333. This follows from aggregate scores without reading individual official targets.
-#note[*Where the loss arises*   B−A = (D−A) + (B−D). The two terms are +0.00035256 and −0.00061424 respectively. Only 14 lists differ between B and D. The model's ordering reversed the gain from retaining items in candidate order.]
-B exceeded Latest Buy by 0.014953 but trailed C by 0.002592 and L by 0.018303. Thus the comparison with Latest Buy cannot establish a benefit from the LLM. Retrieval matters. In May P2 covered 117/117 repeat targets and 14/84 new ones. In July it covered 112/112 and 8/43. Perfect in-pool ordering could reach only 0.2244 and 0.2365 respectively. The model may know later company facts. Repeated users and the buyer-conditioned official cohort limit generalization. These scores measure purchases, without establishing profit or suitability.
+*Answer.* Recovery reduced the mean by 0.000262. All 433 answers parsed as ten-element arrays. Of the 34 invalid ones, 21 contained only duplicates, 10 only out-of-pool entries and three both. Every invalid answer retained at least one asset. The mean B−A change on that subset is $433/34$ times the overall change, or −0.00333.
+#tab((1fr,auto,auto,auto), (1,),
+[Paired contrast],[Mean change],[Lists changed],[Sets changed],
+[B − A · recovery],[−0.000262],[33],[16],
+[D − A · retained block first],[+0.000353],[31],[16],
+[B − D · model order],[−0.000614],[14],[0])
+*Interpretation.* B−A = (D−A) + (B−D) before rounding. Preserving model order outweighed the gain from promoting the retained block in candidate order. A and C agree on all invalid answers, so the entire A−C deficit (−0.002331) comes from accepting valid responses. B beat Latest Buy by 0.014953 but lost to C by 0.002592. The evidence favors simply returning C over adding generation.
 
-*Interpretation.* Of 399 valid responses, 224 exactly reproduced C. On the 34 invalid responses, B retained nine distinct candidates 19 times. The count of full fallbacks avoided therefore overstates changes in membership. The official evaluator reports aggregates only. We limit bootstrap intervals to development and make no population-level significance claim. For a future deployment test, compare both repairs against C on another time window before adopting either.
+*Limits.* P2 covered 117/117 repeat and 14/84 new targets in May, 112/112 and 8/43 in July. Its oracle ceilings were 0.2244 and 0.2365. The official evaluator gives aggregates only. We cannot tell how concentrated the loss was, separate official repeat and new hits, or infer effects on malformed JSON. One model, one prompt and possible knowledge of later facts limit generalization. Purchases establish neither return nor suitability.
 == 6   Credit and reproducibility
 #small[*Ruslan Myagdeev* developed the classical controls and audited a six-target May case by hand. *David Kambetov* checked sample prompts, ran Qwen and verified the journals. *Gleb Alektorov* led scoring, adaptation, fusion and integration. Claude Code and Codex assisted coding, testing, analysis and drafting. Hash comparisons, replay and metric checks were automated.
 
 #link(repo)[Team repository] · Generator and parser #link(repo+"/tree/b8eea4ba766688dff204d08170190e239bc8b999")[b8eea4b] · July lock 55b6674 · selection aa68c37. Run #raw("python3 -m submission.verify") from the code package with the GSB kit and data installed. The original CSV hash begins #raw("37fb4414261c0d6e"). Qwen revision #raw("70d244cc86ccca08cf5af4e1e306ecf908b1ad5e"), Transformers 4.57.6, T4 FP16. Official generation took 2,581.6 s excluding setup and replay. All 1,033 prompt hashes matched. See README for regeneration and results/EVIDENCE.md for run IDs and full CSV hashes. The selected run is #raw("official_B_v1"). Its evaluator output is #raw("evidence/official_B_v1.json").]
 #let review = sys.inputs.at("review",default:"")
-#if review != "" [#link(review)[*Official AI review for Sigma Boys*]]
+#if review != "" [#block(above:4pt,below:1pt)[#link(review)[*Official AI review for Sigma Boys*] #small[· Revised after review. The selected CSV is unchanged.]]]
 #v(3pt)
 #small[*References*  #link("https://arxiv.org/abs/2304.09542")[[1] Sun et al. RankGPT, 2023] · #link("https://github.com/sunnweiwei/RankGPT/blob/main/rank_gpt.py#L191-L205")[Code] · #link("https://arxiv.org/abs/2305.08845")[[2] Hou et al. LLMRank, 2024] \
 #link("https://arxiv.org/abs/2407.08692")[[3] Sanz-Cruzado et al. FAR-Trans, 2024] · #link("https://proceedings.neurips.cc/paper/2017/hash/6449f44a102fde848669bdd9eb6b76fa-Abstract.html")[[4] Ke et al. LightGBM, 2017] \
-#link("https://arxiv.org/abs/2406.15657")[[5] Gangi Reddy et al. FIRST, 2024] · GSB Final Evaluation Instructions v2, course kit.]
+#link("https://arxiv.org/abs/2406.15657")[[5] Gangi Reddy et al. FIRST, 2024] · #link("https://arxiv.org/abs/2311.02089")[[6] Yue et al. LlamaRec, 2023] · GSB kit v2.]

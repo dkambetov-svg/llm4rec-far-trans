@@ -60,3 +60,7 @@ The independently repeated L run used Python 3.12.8 with LightGBM 4.7.0 and NumP
 The development-only S0/S1/S5, M4 and fusion research used a separate GPU worker. Their scripts in methods/scoring_fusion require the original temporary worker setup for remote calls. They are unnecessary for generating B. Historical comparisons and adapter settings are in results/scoring_fusion. The independent all-runs audit `python3 -m paper.evidence` requires all original private run directories. Rebuilding the selected method or assessing the enclosed CSV has no such dependency.
 
 The official protocol, starter and supplied parser come from the instructor's FAR-Trans kit. No evaluation targets enter the prediction scripts. The paper describes author roles, prior work and AI assistance.
+
+## Changes after the single review
+
+The final paper separates raw validity, fallback use and delivered validity. It includes a paired table from the original official results. The exploratory sorted-set comparison in results/REVIEW_CHECKS.md uses May and July only. Reproduce it with `PYTHONHASHSEED=0 python3 -m paper.review_checks` after replaying both journals. No additional method was selected or scored on GSB. The review link in the PDF grants access to the review and is intended only for the course submission.

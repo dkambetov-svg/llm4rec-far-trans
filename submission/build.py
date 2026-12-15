@@ -47,7 +47,7 @@ def package(review=""):
            "README.md":Path("submission/REPRODUCE.md").read_bytes()}
     files.update(receipts())
     paths=["project/far-trans/starter.py","submission/verify.py","paper/report.typ",
-           "paper/evidence.py","configs/windows.json","configs/official.json","configs/frozen.json",
+           "paper/evidence.py","paper/review_checks.py","results/REVIEW_CHECKS.md","configs/windows.json","configs/official.json","configs/frozen.json",
            "results/EVIDENCE.md","results/scoring_fusion/extended_results.md",
            "results/scoring_fusion/permutations.md","results/scoring_fusion/may_S1_v1.md","methods/classical/requirements.txt"]
     sources = Path("submission/source_files.txt").read_text().splitlines()
