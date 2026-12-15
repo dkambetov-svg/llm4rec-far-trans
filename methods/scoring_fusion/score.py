@@ -61,7 +61,9 @@ def execute(run, split="may", adapter=None):
     if adapter:
         from shared.runs import read
         receipt=adapter.with_name("training.json")
-        method=read(receipt).get("plan","S1") if receipt.exists() else "S1"
+        if adapter.with_name("adapter_config.json").exists():
+            receipt=adapter.with_name("adapter_config.json")
+        method=read(receipt).get("plan","S1")
         cfg["adapter_sha"]=sha(adapter)
     timing = dict(generation_s=time.perf_counter()-start,**report)
     return publish(run,split,method,groups["base"],cfg,timing,failures)

@@ -16,7 +16,7 @@ DECISIONS=Path("results/DECISIONS.md")
 def location(root,name):
     role=("classical" if name in CLASSIC else
           "generative" if name in ("A","B","D") else "scoring_fusion")
-    suffix=name if name in CLASSIC[:-1] else "H_L_S0_v1" if name=="H" else name+"_v1"
+    suffix=name if name in CLASSIC[:-1] else "H_L_M4_v1" if name=="H" else name+"_v1"
     return root/role/("july_"+suffix)
 
 
@@ -56,7 +56,7 @@ def roster(root):
     for n in ("A","B","D"):
         if configs[n]["policy"]!=n:
             raise ValueError("policy mismatch")
-    for n,key,other in (("H","signal","S0"),("H","control","L"),("F","signal","B")):
+    for n,key,other in (("H","signal","M4"),("H","control","L"),("F","signal","B")):
         src=configs[n][key]
         path=location(root,other)
         order=path.parent/"artifacts"/path.name/"order.json"
@@ -72,6 +72,15 @@ def roster(root):
     for key in ("worker_sha","input_sha","prompts_sha","revision","tokenizer_sha"):
         if configs["S0"][key]!=configs["S1"][key]:
             raise ValueError("different scoring inputs")
+    for key in ("input_sha","prompts_sha","revision","tokenizer_sha"):
+        if configs["S0"][key]!=configs["S5"][key]:
+            raise ValueError("S5 differs from S0 inputs")
+    from .adapter import PIN5
+    from .public_cache import MODELS
+    if (configs["S5"]["adapter_sha"]!=PIN5 or configs["M4"]["nf4"] is not False
+            or configs["M4"]["revision"]!=MODELS["M4"][1]
+            or configs["M4"]["input_sha"]!=configs["S0"]["input_sha"]):
+        raise ValueError("unexpected finalists")
     for n in ("F","H"):
         if configs[n]["weights"]!=[0.75,0.25] or configs[n]["offset"]!=10:
             raise ValueError("fusion weights")

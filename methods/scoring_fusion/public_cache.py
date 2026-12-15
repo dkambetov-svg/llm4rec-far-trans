@@ -110,7 +110,7 @@ def server():
                         "install","--quiet","--no-deps","--no-cache-dir","--no-compile","--only-binary=:all:",
                         "--target",str(folder/"deps"),"--index-url","https://pypi.org/simple",
                         "accelerate==1.10.1","bitsandbytes==0.48.2","psutil==7.1.3"],check=True)
-        for name in ("M4","M8","V","R4","M7","R8"):
+        for name in requested:
             if stop.is_set():
                 break
             for attempt in range(2):
@@ -130,7 +130,10 @@ def client():
     socket=Path.home()/".ssh"/"llm4rec-gleb.sock"
     if not socket.is_socket():
         raise ConnectionError("open SSH master")
-    code=Path(__file__).read_text()
+    names=sys.argv[1:] or ["M4","M8","V","R4","M7","R8"]
+    if not set(names)<=MODELS.keys() or len(set(names))!=len(names):
+        raise ValueError("invalid or duplicate checkpoint")
+    code="requested="+repr(names)+"\n"+Path(__file__).read_text()
     boot="import sys,json;exec(json.loads(sys.stdin.readline()),dict(__name__='cache'))"
     command="cd ~/qwen3-1.7b && umask 077 && env -i PATH=/usr/bin:/bin .venv/bin/python -I -B -c "+shlex.quote(boot)
     args=["ssh","-F","/dev/null","-a","-x","-T","-o","BatchMode=yes","-o","ProxyCommand=false",

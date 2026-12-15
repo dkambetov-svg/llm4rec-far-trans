@@ -73,23 +73,29 @@ class Selection(unittest.TestCase):
                   patch.object(july,"frozen",return_value=snap),
                   patch.object(july,"DECISIONS",decision),
                   patch.object(july,"remote",side_effect=lambda mode,data:select(data)) as remote):
-                for n in (*CLASSIC,"A","B","D","S0","S1","H","F"):
+                for n in (*CLASSIC,"A","B","D","S0","S1","S5","M4","H","F"):
                     folder=july.location(root,n)
                     config={}
                     if n in ("A","B","D"):
                         config=dict(policy=n,journal_sha256="a"*64)
                     if n=="H":
-                        config=dict(signal=sources["S0"],control=sources["L"])
+                        config=dict(signal=sources["M4"],control=sources["L"])
                     if n=="F":
                         config=dict(signal=sources["B"])
-                    if n in ("B","L","S0"):
+                    if n in ("B","L","M4"):
                         order=folder.parent/"artifacts"/folder.name/"order.json"
                         save(order,{u:pool[:10] if n=="B" else pool for u in rows})
                         sources[n]=dict(run=folder.name,order_sha256=sha(order))
                         if n!="B":
                             config["order_sha256"]=sha(order)
-                    if n in ("S0","S1"):
+                    if n in ("S0","S1","S5"):
                         config.update(worker_sha="w",input_sha="i",prompts_sha="p",revision="r",tokenizer_sha="t")
+                    if n=="M4":
+                        from methods.scoring_fusion.public_cache import MODELS
+                        config.update(input_sha="i",revision=MODELS["M4"][1],nf4=False)
+                    if n=="S5":
+                        from methods.scoring_fusion.adapter import PIN5
+                        config["adapter_sha"]=PIN5
                     if n in ("H","F"):
                         config.update(weights=[.75,.25],offset=10)
                     method="C" if n in ("P0","P1","P2") else n

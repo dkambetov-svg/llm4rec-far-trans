@@ -1,4 +1,4 @@
-"""May-only public checkpoint comparisons and optional controlled NF4 training."""
+"""Public checkpoint comparisons and optional controlled NF4 training."""
 import argparse
 import base64
 import hashlib
@@ -87,17 +87,24 @@ def vector_inputs(rows,assets):
     return dict(texts=texts,profiles=profiles)
 
 
-def run(name):
-    run_id=f"may_{name}_v1"
+def run(name,split="may"):
+    if split not in ("may","july","official"):
+        raise ValueError("split")
+    run_id=f"{split}_{name}_v1"
     if (ROOT/run_id).exists():
-        compare(name)
+        if split=="may":
+            compare(name)
+        else:
+            raise FileExistsError(run_id)
         return
     dest=destination(run_id)
-    meta,rows,assets=frozen("may")
+    meta,rows,assets=frozen(split)
     key,nf4=PLANS[name]
     cfg=dict(model="Qwen/"+MODELS[key][0],revision=MODELS[key][1],nf4=nf4,
              seed=42,worker_sha=sha(Path(__file__).with_name("large_worker.py")))
     extra={}
+    if name.startswith("Q") and split!="may" and not (ROOT/"training"/name/"verified.json").exists():
+        raise ValueError("missing May adapter")
     if name.startswith("Q"):
         extra["adapter"],cfg["adapter_sha"]=qlora(name)
     if name=="V":
@@ -121,12 +128,15 @@ def run(name):
         for u,ids,indices in zip(rows,maps,orders,strict=True):
             check(indices,range(50),50)
             results[u]=[ids[j] for j in indices]
-        publish(f"may_{variant}_v1","may",variant,results,cfg,timing,{})
-        compare(variant)
+        publish(f"{split}_{variant}_v1",split,variant,results,cfg,timing,{})
+        if split=="may":
+            compare(variant)
 
 
 if __name__=="__main__":
     p=argparse.ArgumentParser()
     p.add_argument("names",nargs="+",choices=PLANS)
-    for name in p.parse_args().names:
-        run(name)
+    p.add_argument("--split",choices=["may","july","official"],default="may")
+    args=p.parse_args()
+    for name in args.names:
+        run(name,args.split)

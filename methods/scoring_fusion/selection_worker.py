@@ -4,8 +4,8 @@ import math
 import sys
 
 CLASSIC = ("popularity","cbf","latest_buy","latest_buy_or_sell","P0","P1","P2","L")
-CANDIDATES = ("A","B","F","S1","H")
-ALL = CLASSIC + CANDIDATES + ("D","S0")
+CANDIDATES = ("A","B","F","S5","H")
+ALL = CLASSIC + CANDIDATES + ("D","S0","S1","M4")
 
 
 def metrics(counts, masks):
