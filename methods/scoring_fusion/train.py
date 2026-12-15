@@ -78,8 +78,14 @@ def main(phase,run,plan="S1"):
         idx=list(range(len(bodies)))
     subset=[bodies[i] for i in idx]
     positives=[targets[i] for i in idx]
-    folder.mkdir(parents=True,exist_ok=False)
-    save(folder/"groups.json",[private[i] for i in idx])
+    selected=[private[i] for i in idx]
+    if folder.exists():
+        if ({p.name for p in folder.iterdir()}!={"groups.json"} or
+                read(folder/"groups.json")!=selected):
+            raise FileExistsError(folder)
+    else:
+        folder.mkdir(parents=True,exist_ok=False)
+        save(folder/"groups.json",selected)
     stats.update(plan=plan,loss=PLANS[plan][2],phase=phase,examples=len(idx),input_sha=digest([subset,positives]),
                  command=shlex.join(sys.orig_argv),seed=42,rank=8,alpha=16,dropout=0.05,
                  projections=["q_proj","v_proj"],lr=1e-4,weight_decay=0.01,accumulation=8,

@@ -37,7 +37,7 @@ def compare(name):
 
 def run(name):
     folder=ROOT/"training"/("extra_"+name)
-    if not folder.exists():
+    if not (folder/"training.json").exists():
         train.main("full",folder.name,name)
     if read(folder/"training.json")["plan"]!=name:
         raise ValueError("wrong adapter")
