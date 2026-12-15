@@ -1,0 +1,14 @@
+{
+  "source": "David Kambetov, results/generative/official_R.md, commit 9f9641fccbe4fd978af2097f3321228e2591a28e",
+  "status": "Author-reported evaluator results. The integration check reproduced CBF and the context count. The original multi-method CSV is held by the author.",
+  "run": "gsb_ranker_R2",
+  "protocol_sha256": "6bd2b7ef52c4e213f82537c73247e8d920ffcaa8430bff7153015ec23ea764a9",
+  "predictions_sha256": "88769a1c5f92214c85c2e64c1d0a1ef6fb9940cf62044c82ccb868410d6e85f5",
+  "course_code": {
+    "ranker.py": "7c6b81794f7da10aab053074d86525b63d64aef10a08ff54ff5b6b8fa5de9f24",
+    "runtime.py": "b807167090355b342bcab54bf39fed6c5a40bf7b74ffd7f1027768490333e5fd",
+    "data_adapter.py": "54bab0b40873468960b5f6dd1edd973527ef6198455382881430d3bc103c7b93"
+  },
+  "ndcg_at_10": {"llmrank": 0.19786572328445057, "candidate_order_first10": 0.19189156453440592},
+  "counts": {"valid": 61, "out_of_pool": 242, "duplicates": 56, "context_overflow": 74}
+}

@@ -22,7 +22,7 @@ The only prediction file for submission is the root CSV. The evidence folder con
 
 ## Trace Table 2
 
-The file evidence/official_B_v1.json is the evaluator record for the root CSV. Each remaining Table 2 row has its own evaluator record under evidence. Original comparison CSVs stay private. Each run ID maps to outputs/ROLE/RUN/predictions.csv. A, B and D use the generative role. The rest use classical. C is official_P2. The exact nine prediction hashes and the historical code revisions are in results/EVIDENCE.md. The complete reference setup and prediction provenance are in evidence/provenance.json. The 17-run July roster and the frozen five-way selection can be checked against evidence/july_selection.json. The paired bootstrap is development-only. No individual GSB targets are included.
+The file evidence/official_B_v1.json is the evaluator record for the root CSV. The nine single-method runs have evaluator records under evidence. The supplied Ranker R is a separate comparison documented in results/generative/official_R.json. Original comparison CSVs stay private. Each run ID maps to outputs/ROLE/RUN/predictions.csv. A, B and D use the generative role. The other single-method runs use classical. C is official_P2. The exact nine prediction hashes and the historical code revisions are in results/EVIDENCE.md. The complete reference setup and prediction provenance are in evidence/provenance.json. The 17-run July roster and the frozen five-way selection can be checked against evidence/july_selection.json. The paired bootstrap is development-only. No individual GSB targets are included.
 
 ## Regenerate B and the A/D comparisons
 
@@ -41,7 +41,25 @@ python3 -m shared score --frozen outputs/generative/official_A_v1 outputs/genera
 
 The generator chooses FP16 for T4 and BF16 on newer devices. Use T4 for the closest match. One greedy answer per user, batch one, no thinking, input limit 7,680 and output cap 512 tokens. Generation took 2,581.624 s excluding model loading, preprocessing and replay. No common end-to-end tie-break timing is claimed. Journal hashes include actual timings. Fresh GPU results may also differ across kernels. Never overwrite the original submission after regenerating. Replaying a fixed journal is deterministic and requires only the standard library. Original journals and user histories are excluded for privacy.
 
-The 34 invalid answers all retained at least one valid candidate. A used 34 full fallbacks. B and D used zero. Three policies share the same journal. The official supplied Ranker is an optional CBF example. Its parser with fallback was checked on the actual answers. We do not report an independent full inference score for that example.
+The 34 invalid answers all retained at least one valid candidate. A used 34 full fallbacks. B and D used zero. Three policies share the same journal. The supplied parser with fallback reproduced A on all 1,033 team responses. This parser check is separate from the full supplied Ranker run below.
+
+## Course Ranker R in Table 2
+
+David Kambetov ran the unmodified course Ranker on all 433 GSB users with its own CBF-50 shortlist and prompt. [Original run record](https://github.com/dkambetov-svg/llm4rec-far-trans/blob/9f9641fccbe4fd978af2097f3321228e2591a28e/results/generative/official_R.md). The official evaluator returned 0.19786572328445057 for llmrank and 0.19189156453440592 for candidate_order_first10. This comparison uses its own original order. R and B differ in retrieval, prompt and precision. No selection decision used R.
+
+R used Qwen3-1.7B on a Colab Tesla T4 with the same model revision, torch and transformers versions as above, and the course CUDA BF16 setting. The resumed session used 312 cached responses and 47 new ones. Another 74 prompts exceeded the 8,192-token budget with 512 reserved, leaving 359 responses. Of these, 61 were accepted, 242 failed the membership check and 56 failed the duplicate check. All 372 fallbacks returned the original first ten CBF items. End-to-end timing is unavailable.
+
+From the archive root with a locally cached checkpoint, use a fresh directory for this optional comparison.
+
+```bash
+KIT=info/data/FAR_Trans_GSB_Final_433_v2
+R=outputs/course_ranker
+python3 "$KIT/far_trans_llm_baselines/ranker.py" --data-dir data/FAR-Trans --output-dir "$R" --users-file "$KIT/users.txt" --cutoff 2021-09-01 --horizon-days 60 --candidate-count 50 --model Qwen/Qwen3-1.7B --revision 70d244cc86ccca08cf5af4e1e306ecf908b1ad5e --device cuda --on-invalid fallback
+python3 "$KIT/fkn_final_evaluate.py" --data-dir data/FAR-Trans --predictions "$R/predictions.csv" --method llmrank
+python3 "$KIT/fkn_final_evaluate.py" --data-dir data/FAR-Trans --predictions "$R/predictions.csv" --method candidate_order_first10
+```
+
+Only this comparison uses a multi-method input. The original CSV remains with David. During integration we independently reproduced the CBF control and all 74 context overflows, using the official snapshot and `python3 -m submission.ranker --tokenizer PATH_TO_LOCAL_QWEN_TOKENIZER`. To verify both scores against the author's original file use `python3 -m submission.ranker --csv PATH_TO_ORIGINAL_R_CSV`. The latter checks its exact SHA before evaluating. The root predictions.csv contains B only.
 
 ## Comparisons
 

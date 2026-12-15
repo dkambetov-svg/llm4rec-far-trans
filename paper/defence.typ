@@ -56,6 +56,16 @@ The recovery idea comes from RankGPT. We test it for ten-of-fifty asset recommen
  *14* lists differed between B and D. All contained the same assets.])
 #banner[D − A gained 0.000353. Preserving model order cost 0.000614. The net effect was negative. The initial candidate order beat all three policies.]
 #pagebreak()
+#title[How does the supplied Ranker compare?]
+#text(size:17pt)[GSB · same 433 users · mean nDCG\@10 · higher is better]
+#table(columns:(1fr,auto,auto,auto),align:(left,right,right,right),stroke:none,inset:9pt,
+ fill:(x,y)=>if y==0 {mint},
+ [*Pool and method*],[*Original*],[*Reranked*],[*Change*],
+ [CBF-50 · course Ranker R],[0.191892],[0.197866],[#text(fill:green)[+0.005974]],
+ [P2 · our recovery B],[0.519278],[0.516686],[#text(fill:amber)[−0.002592]])
+*R used 61 model rankings and 372 full fallbacks.* The prompt exceeded the context limit for 74 users. Another 242 answers contained out-of-pool IDs and 56 failed the duplicate check.
+#banner[Compare each ranker with its own initial order. R and B use different shortlists, prompts and precision. Only B versus A isolates recovery.]
+#pagebreak()
 #title[One duplicate pushes a hit down a rank]
 July case with the largest B−A loss. Numbers stand for initial candidate positions. The three reachable purchases are green.
 #v(8pt)
@@ -71,7 +81,7 @@ July case with the largest B−A loss. Numbers stand for initial candidate posit
 #banner[The fill restores asset 9 at rank ten. Both lists contain the same ten assets. Two more purchases were outside the pool and could never be recovered.]
 #pagebreak()
 #title[How to verify the result]
-#item("C1",[Compare A and B in Table 2. A reproduces the course fallback on our answers. The optional CBF Ranker would change the inputs. D checks order. C tests whether reranking beat retrieval.])
+#item("C1",[Compare A and B in Table 2. A reproduces the course fallback on our answers. R uses its own CBF inputs. D checks order. C tests whether reranking beat retrieval.])
 #item("C2",[Run #raw("python3 -m submission.verify") with the course kit. It checks the original B file, all 4,330 predictions and the official evaluator.])
 #item("Record",[July lock 55b6674   ·   B selection aa68c37 \
 CSV SHA-256 starts 37fb4414261c0d6e \

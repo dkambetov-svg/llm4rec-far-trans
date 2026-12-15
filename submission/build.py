@@ -46,7 +46,8 @@ def package(review=""):
     files={"report.pdf":pdf, "predictions.csv":SOURCE.read_bytes(),
            "README.md":Path("submission/REPRODUCE.md").read_bytes()}
     files.update(receipts())
-    paths=["project/far-trans/starter.py","submission/verify.py","paper/report.typ",
+    paths=["project/far-trans/starter.py","submission/verify.py","submission/ranker.py","paper/report.typ",
+           "results/generative/official_R.json",
            "paper/evidence.py","paper/review_checks.py","results/REVIEW_CHECKS.md","configs/windows.json","configs/official.json","configs/frozen.json",
            "results/EVIDENCE.md","results/scoring_fusion/extended_results.md",
            "results/scoring_fusion/permutations.md","results/scoring_fusion/may_S1_v1.md","methods/classical/requirements.txt"]

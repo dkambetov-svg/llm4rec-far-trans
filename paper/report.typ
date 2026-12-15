@@ -56,7 +56,7 @@ A and B agree on valid answers. The overall difference equals the invalid fracti
 The prompt gives the customer type, risk level and investment capacity with missingness and estimation status, all-time buy counts, the last 15 buys in chronological order with repeats, the latest event, and 50 ordered candidates with ISIN, name and category information. Same-day ties use ISIN. No customer ID enters the prompt. We request ten distinct candidate ISINs as a JSON array. We use Qwen3-1.7B, greedy decoding, thinking off, one request per user, batch one and no retries. All prompts fit the 7,680-token input budget. We reserve 512 tokens for output.
 
 After a JSON failure we try a code fence or the outer array substring once. We accept exactly ten distinct in-pool strings. All policies agree on valid lists. For an invalid array let $K$ be the first ten distinct in-pool strings in response order, or the empty list when parsing fails.
-#note[*A  /  Full fallback*  Return C. The supplied Ranker parser with fallback reproduces A on all 1,033 answers. This tests the course fallback on our P2 pool and prompts. Running the optional example end to end would also change retrieval and prompt wording.\
+#note[*A  /  Full fallback*  Return C. The supplied Ranker parser with fallback reproduces A on all 1,033 answers. This tests the course fallback on our P2 pool and prompts. David separately ran the unmodified course Ranker R on CBF-50 with its native prompt and BF16.\
 *B  /  Recovery*  Start with $K$. Append unselected P2 candidates in order until there are ten.\
 *D  /  Order ablation*  Sort $K$ by P2 position first, then use the identical fill as B.]
 B and D always contain the same ten assets. Their contrast isolates ordering within the retained block. D versus A includes both selection and the priority given to that block. It cannot isolate membership alone.
@@ -64,7 +64,7 @@ B and D always contain the same ten assets. Their contrast isolates ordering wit
 == Alternative rankers and fusion
 Following the first-token idea of FIRST [5], S0 uses frozen Qwen3-1.7B to rank 50 single-token labels by next-token logits. S1 and S5 adapt Qwen3-1.7B on 1,024 and 6,390 groups using one epoch of pairwise logistic loss, rank-8 LoRA on query/value projections, scale parameter 16 and dropout 0.05. S5 trains 1,605,632 parameters in 899 s on an RTX 3080 Ti. M4 uses frozen Qwen3-4B-Instruct-2507 in BF16. These rankers use candidate attributes, initial ranks, buy counts and recency with local labels.
 
-F combines P2 with B and H combines L with M4. For one-based ranks, the score is $0.75/(10+r_"base") + 0.25/(10+r_"signal")$. Unlisted items receive zero signal contribution. Ties keep base order. May screening also covered quantization, larger models through 8B, reranking and embeddings. For example, the 8B NF4 hybrid scored 0.172371 against L's 0.173487. Across all 300 May users, shuffling S1 candidate rows while retaining explicit ranks reduced mean nDCG from 0.167263 to 0.141890 (seed 43). This exploratory sensitivity check concerns S1 only. May estimates reflect model screening.
+F combines P2 with B and H combines L with M4. For one-based ranks, the score is $0.75/(10+r_"base") + 0.25/(10+r_"signal")$. Unlisted items receive zero signal contribution. Ties keep base order. May screening included models up to 8B, quantization and embeddings. Across all 300 May users, shuffling S1 candidate rows while retaining explicit ranks reduced mean nDCG from 0.167263 to 0.141890 (seed 43). This exploratory sensitivity check concerns S1 only. May estimates reflect model screening.
 #pagebreak()
 = 4   Development and selection
 #small[*Table 1.* Mean nDCG\@10 over all 300 users in each development window. The final column conditions on the 85 July buyers. Shaded rows were eligible LLM submissions. P0 and CBF have identical top tens. Rounding is for display only.]
@@ -97,11 +97,12 @@ May had 27 invalid answers, 24 recoverable. Of 23 lists changed by B versus A, f
 *Post-review diagnostic.* We sorted all ten items of B by P2 rank on invalid answers only. Removing the retained block’s priority reduced the development mean relative to D to 0.171760 in May and 0.166177 in July. In July A, B and D each hit 104 repeat and five new targets. This exploratory comparison did not affect selection or official evaluation.
 #pagebreak()
 = 5   Official results and implications
-#small[*Table 2.* GSB v2, 433 users, 1 September 2021 cutoff. Each row uses a separate one-method file and the course evaluator. The main comparison is A versus B. All users have purchases.]
-#tab((1fr,auto,auto,auto),(7,8),
+#small[*Table 2.* GSB v2, 433 users, 1 September 2021 cutoff. Course evaluator, all buyers. R uses the llmrank method of David’s reference run (see README). Other rows use single-method files. A versus B isolates recovery.]
+#tab((1fr,auto,auto,auto),(8,9),
 [Method],[Source],[nDCG\@10],[Full fallback],
 [Popularity],[Catalogue],[0.216381],[—],
-[CBF],[Catalogue],[0.191892],[—],
+[CBF · original order],[CBF-50],[0.191892],[—],
+[R · supplied Ranker],[CBF-50],[0.197866],[372 / 433],
 [Latest buy],[Catalogue],[0.501732],[—],
 [Latest buy or sell],[Catalogue],[0.487530],[—],
 [C · original order],[P2],[0.519278],[—],
@@ -109,21 +110,23 @@ May had 27 invalid answers, 24 recoverable. Of 23 lists changed by B versus A, f
 [A · discard invalid lists],[P2],[0.516948],[34 / 433],
 [*B · selected method*],[P2],[*0.516686*],[0 / 433],
 [D · reorder retained items],[P2],[0.517300],[0 / 433])
-*Answer.* Recovery reduced the mean by 0.000262. All 433 answers parsed as ten-element arrays. Of the 34 invalid ones, 21 contained only duplicates, 10 only out-of-pool entries and three both. Every invalid answer retained at least one asset. The mean B−A change on that subset is $433/34$ times the overall change, or −0.00333.
+*Course reference.* R gained 0.005974 over CBF. It used 61 model rankings. Of its 372 fallbacks (85.9%), 74 prompts exceeded the context limit, 242 answers contained out-of-pool IDs and 56 failed the duplicate check. Different pools, prompts and precision confound R versus B.
+
+*Recovery.* B lost 0.002592 to C and 0.000262 to A. All 433 P2 answers parsed as ten-element arrays. Of the 34 invalid ones, 21 contained only duplicates, 10 only out-of-pool entries and three both. Every invalid answer retained at least one asset. The mean B−A change on that subset is $433/34$ times the overall change, or −0.00333.
 #tab((1fr,auto,auto,auto), (1,),
 [Paired contrast],[Mean change],[Lists changed],[Sets changed],
 [B − A · recovery],[−0.000262],[33],[16],
 [D − A · retained block first],[+0.000353],[31],[16],
 [B − D · model order],[−0.000614],[14],[0])
-*Interpretation.* B−A = (D−A) + (B−D) before rounding. Preserving model order outweighed the gain from promoting the retained block in candidate order. A and C agree on all invalid answers, so the entire A−C deficit (−0.002331) comes from accepting valid responses. B beat Latest Buy by 0.014953 but lost to C by 0.002592. The evidence favors simply returning C over adding generation.
+*Interpretation.* B−A = (D−A) + (B−D) before rounding. Preserving model order outweighed the gain from promoting the retained block in candidate order. A and C agree on all invalid answers, so the entire A−C deficit (−0.002331) comes from accepting valid responses. B beat Latest Buy by 0.014953, but C alone was simpler and more accurate.
 
-*Limits.* P2 covered 117/117 repeat and 14/84 new targets in May, 112/112 and 8/43 in July. Its oracle ceilings were 0.2244 and 0.2365. The official evaluator gives aggregates only. We cannot tell how concentrated the loss was, separate official repeat and new hits, or infer effects on malformed JSON. One model, one prompt and possible knowledge of later facts limit generalization. Purchases establish neither return nor suitability.
+*Limits.* P2 covered 117/117 repeat and 14/84 new targets in May, 112/112 and 8/43 in July. Its oracle ceilings were 0.2244 and 0.2365. The official evaluator gives aggregates only. We cannot tell how concentrated the loss was, separate official repeat and new hits, or infer effects on malformed JSON. The recovery experiment used one model and prompt. Pretraining may include later facts. Purchases establish neither return nor suitability.
 == 6   Credit and reproducibility
 #small[*Ruslan Myagdeev* developed the classical controls and audited a six-target May case by hand. *David Kambetov* checked sample prompts, ran Qwen and verified the journals. *Gleb Alektorov* led scoring, adaptation, fusion and integration. Claude Code and Codex assisted coding, testing, analysis and drafting. Hash comparisons, replay and metric checks were automated.
 
-#link(repo)[Team repository] · Generator and parser #link(repo+"/tree/b8eea4ba766688dff204d08170190e239bc8b999")[b8eea4b] · July lock 55b6674 · selection aa68c37. Run #raw("python3 -m submission.verify") from the code package with the GSB kit and data installed. The original CSV hash begins #raw("37fb4414261c0d6e"). Qwen revision #raw("70d244cc86ccca08cf5af4e1e306ecf908b1ad5e"), Transformers 4.57.6, T4 FP16. Official generation took 2,581.6 s excluding setup and replay. All 1,033 prompt hashes matched. See README for regeneration and results/EVIDENCE.md for run IDs and full CSV hashes. The selected run is #raw("official_B_v1"). Its evaluator output is #raw("evidence/official_B_v1.json").]
+#link(repo)[Team repository] · Generator and parser #link(repo+"/tree/b8eea4ba766688dff204d08170190e239bc8b999")[b8eea4b] · July lock 55b6674 · selection aa68c37. Run #raw("python3 -m submission.verify") from the code package with the GSB kit and data installed. The original CSV hash begins #raw("37fb4414261c0d6e"). Qwen revision #raw("70d244cc86ccca08cf5af4e1e306ecf908b1ad5e"), Transformers 4.57.6, T4 FP16. P2 generation took 2,581.6 s excluding setup and replay. All 1,033 P2 prompt hashes matched. See README for regeneration and results/EVIDENCE.md for run IDs and full CSV hashes. The selected run is #raw("official_B_v1"). Its evaluator output is #raw("evidence/official_B_v1.json").]
 #let review = sys.inputs.at("review",default:"")
-#if review != "" [#block(above:4pt,below:1pt)[#link(review)[*Official AI review for Sigma Boys*] #small[· Revised after review. The selected CSV is unchanged.]]]
+#if review != "" [#block(above:4pt,below:1pt)[#link(review)[*Official AI review for Sigma Boys*] #small[· R added after review. The selected CSV is unchanged.]]]
 #v(3pt)
 #small[*References*  #link("https://arxiv.org/abs/2304.09542")[[1] Sun et al. RankGPT, 2023] · #link("https://github.com/sunnweiwei/RankGPT/blob/main/rank_gpt.py#L191-L205")[Code] · #link("https://arxiv.org/abs/2305.08845")[[2] Hou et al. LLMRank, 2024] \
 #link("https://arxiv.org/abs/2407.08692")[[3] Sanz-Cruzado et al. FAR-Trans, 2024] · #link("https://proceedings.neurips.cc/paper/2017/hash/6449f44a102fde848669bdd9eb6b76fa-Abstract.html")[[4] Ke et al. LightGBM, 2017] \

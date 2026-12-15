@@ -2,6 +2,7 @@
 from pathlib import Path
 from shared.protocol import OUT
 from shared.runs import inspect_run, read
+from submission.ranker import reference
 
 DEVELOPMENT = {
     "Popularity":"popularity", "CBF / P0":"cbf", "Latest buy":"latest_buy",
@@ -13,7 +14,7 @@ DEVELOPMENT = {
     "Matched LambdaRank · post hoc":"matched_v1",
 }
 OFFICIAL = {
-    "Popularity":"popularity", "CBF":"cbf", "Latest buy":"latest_buy",
+    "Popularity":"popularity", "CBF · original order":"cbf", "Latest buy":"latest_buy",
     "Latest buy or sell":"latest_buy_or_sell", "C · original order":"P2",
     "L · LambdaRank":"L_v1", "A · discard invalid lists":"A_v1",
     "B · selected method":"B_v1", "D · reorder retained items":"D_v1",
@@ -64,9 +65,20 @@ def validate_tables(doc):
     check_rows(doc[2],"July · buyers",{
         title:[records["may_"+key][0], *records["july_"+key][:2]]
         for title,key in DEVELOPMENT.items()})
+    r = reference()
+    source = Path("results/generative/official_R.md").read_text()
+    if any(str(value) not in source for value in (r["predictions_sha256"],r["protocol_sha256"],
+                                                  *r["ndcg_at_10"].values())):
+        raise ValueError("Reference diverges from the author log")
+    if read(OUT/"classical/official_cbf/evaluator.json")["metrics"]["ndcg_at_10"] != r["ndcg_at_10"]["candidate_order_first10"]:
+        raise ValueError("Different CBF control")
     table={}
     for title,key in OFFICIAL.items():
         mean,_,fallback=records["official_"+key]
         table[title]=["Catalogue" if key in list(OFFICIAL.values())[:4] else "P2",
                       mean,fallback+" / 433" if key in ("A_v1","B_v1","D_v1") else "—"]
+        if key=="cbf":
+            table[title][0]="CBF-50"
+            table["R · supplied Ranker"]=["CBF-50", f'{r["ndcg_at_10"]["llmrank"]:.6f}',
+                                          f'{433-r["counts"]["valid"]} / 433']
     check_rows(doc[3],"Full fallback",table)
