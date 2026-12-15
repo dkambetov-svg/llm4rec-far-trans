@@ -70,7 +70,7 @@ The model itself did not beat the candidate order. 138 of the 273 valid answers 
 \hline
 Method & nDCG@10 & $\Delta$ & Full fallback / N \\
 \hline
-C, P2 order & \textbf{TBD} & -- & -- \\
+C, P2 order & 0.51928 & -- & -- \\
 A, full fallback & 0.51695 & -- & 34 / 433 \\
 B, recovery & 0.51669 & B $-$ A $=$ $-$0.00026 & 0 / 433 \\
 D, recovery in P2 order & 0.51730 & B $-$ D $=$ $-$0.00061 & 0 / 433 \\
@@ -78,7 +78,7 @@ D, recovery in P2 order & 0.51730 & B $-$ D $=$ $-$0.00061 & 0 / 433 \\
 \end{tabular}}
 \end{table}
 
-\textbf{GSB.} On the 433 official users 399 answers were valid and 34 were not; every invalid answer contained at least one valid candidate, so B and D never fell back to C. The main difference changes sign: B $-$ A $=$ $-$0.000262 (unrounded $-$0.0002616755080682). The ablation explains why. Keeping the assets the model chose but ordering them by P2 helps a little, D $-$ A $=$ +0.000353, while the model's own order inside the same set hurts more, B $-$ D $=$ $-$0.000614. All three differences come from at most 34 of 433 users and are below 0.001. The official evaluator returns only means and the labels are not stored locally, so we report no per-user test and claim no significance.
+\textbf{GSB.} On the 433 official users 399 answers were valid and 34 were not; every invalid answer contained at least one valid candidate, so B and D never fell back to C. The main difference changes sign: B $-$ A $=$ $-$0.000262 (unrounded $-$0.0002616755080682). The ablation explains why. Keeping the assets the model chose but ordering them by P2 helps a little, D $-$ A $=$ +0.000353, while the model's own order inside the same set hurts more, B $-$ D $=$ $-$0.000614. All three differences come from at most 34 of 433 users and are below 0.001. The official evaluator returns only means and the labels are not stored locally, so we report no per-user test and claim no significance. More important than any policy is that the model itself does not beat the candidate order: A $-$ C $=$ $-$0.00233, and since A equals C on the 34 invalid answers, this loss comes entirely from the 399 valid permutations. Error handling moves the score by an order of magnitude less than the model's ranking does.
 
 \textbf{Reference ranker R.} We ran the course ranker unchanged on the 433 official users with the same model and revision. It ranks the 50 CBF candidates, not P2, and sends the full payload as JSON. With full fallback it reached nDCG@10 $=$ 0.19787 against 0.19189 for its own CBF order (+0.00597). Only 61 of 433 answers were used: 242 contained an ISIN outside the candidate list, 56 repeated an ISIN, and for 74 users the prompt exceeded the context budget, so no answer was generated. Our compact template \texttt{gen\_v1} produced 399 valid answers out of 433 with no prompt over the limit. The pools differ, so we compare error rates, not scores.
 
