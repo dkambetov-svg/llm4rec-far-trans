@@ -1,4 +1,5 @@
 """Use an existing SSH master only. No fallback connection."""
+import zlib
 import base64
 import json
 import hashlib
@@ -47,19 +48,26 @@ def run_gpu(bodies,phase="base",targets=None,adapter=None,loss="pair"):
     return remote("gpu",job)
 
 
-BOOT = """import json, os, sys, tempfile
+BOOT = """import io, json, os, sys, tempfile, zlib
 with tempfile.TemporaryDirectory(dir='/dev/shm') as tmp:
     os.environ.update(HOME=tmp, TMPDIR=tmp, HF_HOME=tmp, XDG_CACHE_HOME=tmp)
     tempfile.tempdir=tmp
-    source=json.loads(sys.stdin.readline())
+    source,body=zlib.decompress(sys.stdin.buffer.read()).split(b"\\n",1)
+    source=json.loads(source)
+    sys.stdin=io.StringIO(body.decode())
     exec(compile(source,'<worker>','exec'),{'__name__':'__main__'})
 """
 
 
 def remote(mode, job):
-    files = {"robust":("robust_worker.py",), "gpu":("lora.py","worker.py"), "fusion":("orders.py",),
+    files = {"large":("lora.py","worker.py","large_worker.py"), "robust":("robust_worker.py",), "gpu":("lora.py","worker.py"), "fusion":("orders.py",),
              "metrics":("metrics_worker.py",), "selection":("selection_worker.py",)}[mode]
     code = "\n".join(WORKER.with_name(f).read_text() for f in files)
+    if mode=="large":
+        guard='if __name__ == "__main__":\n    main()'
+        if code.count(guard)!=1:
+            raise ValueError("unexpected worker entry")
+        code=code.replace(guard,"")
     socket = Path.home()/".ssh"/"llm4rec-gleb.sock"
     if not socket.is_socket():
         raise ConnectionError("Open the course SSH master first")
@@ -72,6 +80,6 @@ def remote(mode, job):
             "-o","ClearAllForwardings=yes","-o","ProxyCommand=false",
             "-S",str(socket),"course-gpu",command]
     payload = json.dumps(code)+"\n"+json.dumps(job,allow_nan=False)
-    p = subprocess.run(args,input=payload.encode(),env={"PATH":"/usr/bin:/bin"},
+    p = subprocess.run(args,input=zlib.compress(payload.encode(),3),env={"PATH":"/usr/bin:/bin"},
                        stdout=subprocess.PIPE,check=True)
     return json.loads(p.stdout)

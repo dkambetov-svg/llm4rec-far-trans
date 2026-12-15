@@ -101,7 +101,8 @@ class Integration(unittest.TestCase):
             self.assertIn("IdentityAgent=none",cmd)
             self.assertIn("HF_HUB_OFFLINE=1",cmd[-1])
             self.assertEqual(call.call_args.kwargs["env"],{"PATH":"/usr/bin:/bin"})
-            code,job=call.call_args.kwargs["input"].splitlines()
+            import zlib
+            code,job=zlib.decompress(call.call_args.kwargs["input"]).splitlines()
             compile(json.loads(code),"<worker>","exec")
             self.assertEqual(json.loads(job),{"data":[body],"phase":"base"})
             call.reset_mock()

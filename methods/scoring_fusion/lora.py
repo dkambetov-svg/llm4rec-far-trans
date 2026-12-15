@@ -2,7 +2,7 @@
 import base64
 
 
-def install(model, torch):
+def install(model, torch, strict=True):
     class Projection(torch.nn.Module):
         def __init__(self, base):
             super().__init__()
@@ -22,7 +22,7 @@ def install(model, torch):
         for key in ("q_proj","v_proj"):
             setattr(att,key,Projection(getattr(att,key)))
     params = {k:p for k,p in model.named_parameters() if p.requires_grad}
-    if sum(p.numel() for p in params.values()) != 1605632:
+    if strict and sum(p.numel() for p in params.values()) != 1605632:
         raise ValueError("adapter dimension mismatch")
     model.eval()
     return params
