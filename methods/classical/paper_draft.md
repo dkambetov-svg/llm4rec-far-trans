@@ -58,6 +58,8 @@ May has only 89 users with targets, so we checked the same setup on a larger sli
 
 P2 recovers almost every repeat purchase and few new ones. On May, 70 of 201 target pairs are outside the pool and all 70 are assets the user had not bought before. No reranker, classical or LLM-based, can return them. The first ten places already contain 124 of the 131 covered pairs, so reranking on May can mostly move hits within the Top-10.
 
+One May user, picked by a fixed rule, shows this loss. The user bought six different assets in the window. Five of them are in the P2 Top-10 at ranks 2, 3, 5, 6 and 7, which gives nDCG@10 = 0.6679. The sixth asset was bought twice in the window but never before the cutoff, and it is absent from P2. L scored 0.6556 for this user and could not recover the asset either. The asset was the tenth most widely bought in the catalogue, so a popularity-based fill could have retrieved it, while the content-based fill did not. This is a retrieval failure, not a ranking failure.
+
 The fill rule matters. In a diagnostic made after May had been seen, we kept the purchased prefix and replaced the content-based tail with the assets bought by most users in the previous 30 days. The ceiling rose from 0.2244 to 0.2762 on May and from 0.4425 to 0.5477 on train5. The unranked Top-10 rose from 0.1719 to 0.1765 and from 0.3273 to 0.3433. We kept P2 as the registered pool and report this only as an observed limitation of our retrieval stage.
 
 ## Limitations of the sample
