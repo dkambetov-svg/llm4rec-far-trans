@@ -46,20 +46,24 @@ If no array can be parsed or it contains no valid candidate, all three return C.
 Method & nDCG@10, all & nDCG@10, with targets & Full fallback / N \\
 \hline
 C, P2 order & 0.1719 & 0.5795 & -- \\
-A, full fallback & \textbf{TBD} & \textbf{TBD} & \textbf{TBD} \\
-B, recovery & \textbf{TBD} & \textbf{TBD} & \textbf{TBD} \\
-D, recovery in P2 order & \textbf{TBD} & \textbf{TBD} & \textbf{TBD} \\
+A, full fallback & 0.1717 & 0.5789 & 27 / 300 \\
+B, recovery & 0.1720 & 0.5797 & 3 / 300 \\
+D, recovery in P2 order & 0.1720 & 0.5797 & 3 / 300 \\
 \hline
 \end{tabular}}
 \end{table}
 
-\textbf{TBD after the May run.} Number of valid answers, answers with repaired syntax, partial recoveries and full fallbacks, each over N = 300. B $-$ A and B $-$ D without rounding. Share of users whose B list equals C. Since A, B and D coincide on valid answers, the sum of per-user differences B $-$ A over invalid answers divided by 300 must equal the overall difference; we check this with a script.
+Qwen returned a valid list of ten different candidates for 273 of 300 users. Of the 27 invalid answers, 24 contained some valid candidates and 3 contained none; one answer needed a syntax repair. Two answers stopped at the 512-token limit.
 
-In the ten-user pilot one answer was exactly the first ten candidates in P2 order, which is the position bias described by Hou et al. \cite{llmrank}. Another answer contained a string that looks like a mix of a stock and a bond ISIN (\textbf{to verify against the candidate list after replay}). These are the two cases the policies are designed to separate: the first changes nothing, the second is where A and B differ.
+The main difference is small. B $-$ A $=$ +0.000251 (unrounded 0.00025082863082135). B was better than A for 4 users, worse for none and equal for 296. All four users have targets. Because A and B are identical on valid answers, the whole difference must come from the 27 invalid ones; the sum of their per-user differences divided by 300 equals the overall difference exactly. A paired bootstrap over users (10,000 resamples, seed 42) gives a 95\% interval of [0.000014, 0.000563], but it rests on four non-zero differences and we read it only as a description. Without the single most influential user the difference is 0.000149.
+
+B $-$ D $=$ 0 for every user: on May the order the model chose inside the recovered subset never changed a score. Recovery helped only by keeping the model's choice of assets.
+
+The model itself did not beat the candidate order. 138 of the 273 valid answers were exactly the first ten candidates, the position bias reported by Hou et al. \cite{llmrank}, and the remaining valid permutations were slightly worse than C in total: A $-$ C $=$ $-$0.00019. After recovery B is above C by only 0.00006. On May recovery is safe, it never hurt a user, but it decides little, because errors are rare and most of them belong to users without targets (16 of 27).
 
 \section{Failure analysis}
 
-\textbf{TBD.} We choose the case by a rule fixed in advance: the largest drop of B relative to A among users with targets, ties broken by protocol order. If there is no drop, the first miss with a target present in the pool, then the first case with no target in the pool. We show a pseudonym, the number of targets, whether they are in the candidates, their rank before and after, a fragment of the answer, the reason for fallback, the final list and the contribution to the metric.
+We fixed the rule in advance: the largest drop of B relative to A among users with targets, ties broken by protocol order; if there is no drop, the first miss with a target in the pool among invalid answers. May has no drops, so the rule selects user may-user-039. This user has one target, sixth in P2. The model answered with a JSON array of ten strings but repeated two assets, one of them three times, so the answer is invalid. A discards it and returns C, where the target is sixth: nDCG@10 $=$ $1/\log_2 7 \approx 0.356$. B keeps the seven different candidates the model named and fills three from P2; the target moves to fifth place, nDCG@10 $=$ $1/\log_2 6 \approx 0.387$. D gives the same place. The case shows the mechanism of the whole effect: a formatting error that full fallback punishes and recovery does not, without the model actually placing the purchase near the top.
 
 \section{Reproducibility}
 
@@ -68,4 +72,4 @@ Prompts are built on a Mac with Python 3.13 and \texttt{PYTHONHASHSEED=0} from a
 python3 -m methods.generative.replay may journal.jsonl
 python3 -m shared score outputs/generative/may_{A,B,D}_v1
 \end{verbatim}
-The replay checks that the user set, the candidate hashes and the journal hash match, and refuses to overwrite a run that differs. Prompt file SHA-256: \texttt{ef1fe6b9\ldots 4e15}. Journal SHA-256: \textbf{TBD}. Code: branch \texttt{feature/generative}.
+The replay checks that the user set, the candidate hashes and the journal hash match, and refuses to overwrite a run that differs. Prompt file SHA-256: \texttt{ef1fe6b9\ldots 4e15}. Journal SHA-256: \texttt{ac47a020\ldots 1d81}; 300 answers, 1,836 s of generation on a T4, peak memory 3.8 GB. Code: branch \texttt{feature/generative}.
