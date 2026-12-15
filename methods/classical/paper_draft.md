@@ -1,6 +1,6 @@
 # Draft sections · Data, classical baselines, coverage, limitations
 
-Draft prepared by an AI agent from the recorded runs. Ruslan Myagdeev has to verify the numbers and rewrite the text in his own words before it goes into the team PDF. `TBD` marks results that do not exist yet. Sources: [journal](../../results/classical/README.md), [May table](../../results/MAY.md), [L](../../results/classical/may_L_v1.md), [checks](../../results/classical/checks_2026-12-15.md).
+Draft by an AI agent from the recorded runs, including the wording. Ruslan Myagdeev read it and chose English. Every number was compared with the run files by a script on 15 December 2026. State the AI help in the Credit section. `TBD` marks results that do not exist yet. Sources: [journal](../../results/classical/README.md), [May table](../../results/MAY.md), [L](../../results/classical/may_L_v1.md), [checks](../../results/classical/checks_2026-12-15.md).
 
 ## Data and protocol
 
@@ -8,7 +8,7 @@ We use FAR-Trans [1], a public dataset of retail investment transactions with 22
 
 The target of a user is the set of distinct eligible assets bought in [*t*, *t* + 60 days). Repeat purchases count. The primary metric is mean binary nDCG@10 over all users, with a score of zero when the target set is empty. The ideal DCG uses all targets, including those outside the candidate pool, so retrieval losses remain visible.
 
-**Table 1. Development slices.** Training cohorts contain every user with a known profile and a purchase in the three months before *t*. May and July contain 300 hashed users each, after excluding the official list and a teaching sample.
+**Table 1. Development slices.** Training cohorts contain every user with a known profile and a purchase in the three months before *t*. For May and July we take the first 300 users in a fixed hash order, after excluding the official list and a teaching sample.
 
 | Slice | Cutoff | Users | With targets | Eligible assets | Target pairs | Repeat pairs |
 |---|---|---:|---:|---:|---:|---:|
@@ -24,9 +24,11 @@ The official GSB cohort has 433 users, the cutoff 2021-09-01 and 785 eligible as
 
 ## Candidate pool and classical methods
 
-All rerankers receive the same ordered pool P2 of 50 assets. It starts with up to 20 previously bought assets, ordered by the sum of 2^(−age/30) over past purchases, where age is in days. Content-based neighbours fill the remaining places. P2 was selected on May among three pools by the nDCG@10 of its first ten items.
+Every reranker in our study gets the same list of 50 candidate assets per user, which we call P2. We build it in two steps. First we take up to 20 assets the user has already bought. Each past purchase adds 2^(−age/30) to the score of its asset, with age in days, so a purchase made 30 days ago counts half as much as one made today. An asset bought often and recently therefore comes first. Then we fill the list up to 50 with assets whose attributes are similar to what the user bought before. We compared three such pools on May and kept P2 because its first ten items had the highest nDCG@10.
 
-We report the four baselines supplied with the course (popularity, CBF, latest buy, latest buy or sell) and one learned control, L. L is a LightGBM LambdaRank model [2, 3] with 22 features describing recency, frequency, regularity of past purchases and background popularity. It was trained on 6,390 user-date groups from train1 to train5, with 100 trees, fixed parameters and no search. Groups whose 50 labels were all equal carry no ranking signal and were skipped in training only. The rule "use L if it is strictly better than the P2 order on May" was written down before training.
+We report the four baselines supplied with the course: popularity, CBF, latest buy, and latest buy or sell. We also train one model of our own, L. P2 orders assets by a single fixed formula, while L learns the order from what users bought in earlier periods. It is a LightGBM LambdaRank model [2, 3] with 22 features: how recently and how often the user bought the asset, how regular the purchases were, and how popular the asset is among all customers. L reorders the same 50 candidates and cannot add new ones.
+
+We trained L on 6,390 user-date groups from train1 to train5, with 100 trees and fixed parameters that we did not tune. If all 50 labels in a group were equal, there was nothing to learn from its order, so we skipped the group in training but never in evaluation. Before training we wrote down one rule: use L only if it is strictly better than the P2 order on May.
 
 **Table 2. May, 300 users, 89 with targets.** Development results.
 
@@ -41,7 +43,9 @@ We report the four baselines supplied with the course (popularity, CBF, latest b
 | P2 sorted by number of purchases | P2 | 0.1563 | 0.5268 |
 | L | P2 | 0.1735 | 0.5848 |
 
-L exceeds the P2 order by 0.0016. A paired bootstrap over users gives a 95% interval of [−0.0061, 0.0094], and the sign of the difference changes when the single most influential user is removed. May alone does not show that L is better. As a separate check we trained the same configuration on train1 to train4 and scored it on train5. There the gain was 0.0096 (0.3369 against 0.3273, 2,966 users), with an interval of [0.0067, 0.0125]. The intervals describe user sampling only.
+By our rule we use L, because it scores 0.0016 higher than the P2 order on May. We do not claim that May proves L is better. The 95% interval from a paired bootstrap over users is [−0.0061, 0.0094] and includes zero. The result also depends on one person: without the single most influential user the difference becomes −0.0003.
+
+May has only 89 users with targets, so we checked the same setup on a larger slice. We trained it on train1 to train4 and scored it on train5 with 2,966 users. There L reached 0.3369 against 0.3273 for P2, a gain of 0.0096 with an interval of [0.0067, 0.0125]. This supports L, but it is a different model trained on less data, and the intervals only describe the sampling of users.
 
 ## Coverage: what reranking cannot fix
 
