@@ -27,7 +27,7 @@
 
 ## Модель L для сдачи
 
-Папка `outputs/submission_classical/L_v1` содержит model.txt, train.json, README.md и SHA256SUMS. В Git модель не входит. SHA model.txt — `7c2cd2bf69234c79a7d54f283e7bc6afdcc498f1c3f548bb197f79ec2dda8b11`. Прикладывать её нужно, только если финалист использует L.
+Папка `outputs/submission_classical/L_v1` содержит model.txt, train.json, README.md и SHA256SUMS. В Git модель не входит. SHA model.txt — `7c2cd2bf69234c79a7d54f283e7bc6afdcc498f1c3f548bb197f79ec2dda8b11`. Прикладывать её нужно, только если финалист использует L. Загрузка проверена в отдельном чистом клоне на том же компьютере, order.json и predictions.csv совпали побайтно.
 
 ## Команды
 

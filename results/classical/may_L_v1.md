@@ -79,7 +79,7 @@
 
 ### Как повторить
 
-Команды для bash из корня репозитория, Python 3.12+.
+Команды для bash из корня репозитория, Python 3.12+. На Windows клонировать с `git clone -c core.autocrlf=false`, иначе CRLF меняет SHA starter.py и проверка комплекта падает.
 
 ```bash
 python3.12 -m venv .venv && source .venv/bin/activate    # Windows, Git Bash — source .venv/Scripts/activate
