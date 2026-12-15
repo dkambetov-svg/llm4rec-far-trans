@@ -7,6 +7,7 @@ from pathlib import Path
 import shlex
 import subprocess
 from .features import validate_body
+from .adapter import checksum
 
 WORKER = Path(__file__).with_name("worker.py")
 
@@ -21,7 +22,7 @@ def adapter_bytes(path):
         raise ValueError("unexpected adapter fields")
     if any(set(v)!={"shape","dtype","data_offsets"} or v["dtype"]!="F32" for v in header.values()):
         raise ValueError("adapter metadata")
-    if hashlib.sha256(raw).hexdigest()!=json.loads(path.with_name("training.json").read_text())["adapter_sha"]:
+    if hashlib.sha256(raw).hexdigest()!=checksum(path):
         raise ValueError("adapter checksum")
     return raw
 

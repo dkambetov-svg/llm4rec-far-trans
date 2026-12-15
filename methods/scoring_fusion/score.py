@@ -5,7 +5,7 @@ from pathlib import Path
 import time
 
 from shared.protocol import save, sha, digest
-from shared.runs import read
+from .adapter import checksum
 from .features import project
 from .fusion import destination, frozen, publish, check
 from .transport import run_gpu, WORKER
@@ -29,7 +29,7 @@ def execute(run, split="may", adapter=None):
     if split=="may":
         cases.extend((u,v) for v in ("labels","rows") for u in list(rows)[:50])
     bodies, mappings = zip(*(project(rows[u],assets,v) for u,v in cases))
-    if adapter and read(adapter.with_name("verified.json"))["adapter_sha"] != sha(adapter):
+    if adapter and checksum(adapter,verified=True) != sha(adapter):
         raise ValueError("adapter not verified")
     raw = run_gpu(bodies) if adapter is None else run_gpu(bodies,adapter=adapter)
     report = raw["report"]
