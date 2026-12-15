@@ -47,6 +47,16 @@ By our rule we use L, because it scores 0.0016 higher than the P2 order on May. 
 
 May has only 89 users with targets, so we checked the same setup on a larger slice. We trained it on train1 to train4 and scored it on train5 with 2,966 users. There L reached 0.3369 against 0.3273 for P2, a gain of 0.0096 with an interval of [0.0067, 0.0125]. This supports L, but it is a different model trained on less data, and the intervals only describe the sampling of users.
 
+**Table 2b. Official GSB cohort, 433 users.** Classical baselines. Our regenerated lists match the supplied reference lists for every user, and the scores are those published with the course kit.
+
+| Method | nDCG@10 |
+|---|---:|
+| Popularity | 0.2164 |
+| CBF | 0.1919 |
+| Latest buy | 0.5017 |
+| Latest buy or sell | 0.4875 |
+| L | TBD |
+
 ## Coverage: what reranking cannot fix
 
 **Table 3. Target pairs inside the pool P2.**
@@ -76,7 +86,11 @@ The fill rule matters. In a diagnostic made after May had been seen, we kept the
 | Table | Needed |
 |---|---|
 | July | all registered methods, after the team freezes the list |
-| Official | four baselines, L, the team method and the supplied Ranker, from the official evaluator |
+| Official | L, the team method and the supplied Ranker, from the official evaluator |
+
+## Credit · Ruslan Myagdeev has to confirm this text
+
+**Ruslan Myagdeev** was responsible for the classical part: data checks, baselines, the LambdaRank control and the coverage analysis. He calculated DCG and IDCG by hand for one May user, compared that user's purchases with the raw transactions, and decided to keep the P2 pool after a diagnostic showed its limits. He also reviewed the draft of these sections. **AI assistance:** Claude Code wrote the code and tests, ran the experiments, checked the reported numbers against the run files and drafted the text of these sections.
 
 ## References
 
